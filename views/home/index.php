@@ -1,15 +1,17 @@
 <?php
 
+use App\Core\Auth;
 use App\Core\Url;
 use App\Helpers\Html;
 
 /** @var string $appName */
+$isLoggedIn = Auth::check();
 ?>
 <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
     <div class="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div class="lg:col-span-7 space-y-6">
             <span class="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
-                Phase 4 &middot; PHP OOP Foundation
+                Shared Expense &amp; Debt Tracker
             </span>
 
             <h1 class="text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl">
@@ -22,13 +24,21 @@ use App\Helpers\Html;
             </p>
 
             <div class="flex flex-wrap items-center gap-3">
-                <a href="<?= Html::e(Url::to('/api/health')) ?>"
-                   class="inline-flex h-11 items-center justify-center rounded-lg bg-indigo-600 px-5 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
-                    Check API Health
-                </a>
-                <span class="text-xs text-slate-500">
-                    Authentication, groups, expenses &amp; settlements coming in Phases 5&ndash;8.
-                </span>
+                <?php if ($isLoggedIn): ?>
+                    <a href="<?= Html::e(Url::to('/profile')) ?>"
+                       class="inline-flex h-11 items-center justify-center rounded-lg bg-indigo-600 px-5 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                        Go to Profile
+                    </a>
+                <?php else: ?>
+                    <a href="<?= Html::e(Url::to('/signup')) ?>"
+                       class="inline-flex h-11 items-center justify-center rounded-lg bg-indigo-600 px-5 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                        Create free account
+                    </a>
+                    <a href="<?= Html::e(Url::to('/login')) ?>"
+                       class="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                        Log in
+                    </a>
+                <?php endif; ?>
             </div>
         </div>
 

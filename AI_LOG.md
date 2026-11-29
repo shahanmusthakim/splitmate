@@ -1,0 +1,57 @@
+# SplitMate — AI Usage Log
+
+This document records major AI-assisted work across the SplitMate project, including prompts used, summaries of generated outputs, and developer modifications.
+
+> **Independent Feature Requirement:** At least one major feature must be implemented independently by the developer without AI assistance and recorded separately.
+
+---
+
+## Log Entries
+
+### 1. Phase 1 — Requirements & Project Proposal
+- **Date:** 2026-11-29
+- **Feature / Artifact:** `docs/REQUIREMENTS.md`, `docs/PROPOSAL.md`
+- **Prompt Summary:** Analyze the SplitMate Shared Expense and Debt Tracker idea for roommates, university students, and small teams; document problem statement, target users, roles/permissions, functional/non-functional requirements, use cases, business rules (equal splitting, remainder distribution, exact decimal math), validation rules, error scenarios, security risks, MVP vs. future scope, and acceptance criteria.
+- **AI Output Summary:** Generated full requirements specification (20 functional requirements, 14 NFRs, 9 use cases, 9 business rules, 10 acceptance criteria) and project proposal document.
+- **Developer Modifications:** *[Developer: note any edits or scope adjustments made after review]*
+- **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 2. Phase 2 — Normalized Database Design & Seed Data
+- **Date:** 2026-11-29
+- **Feature / Artifact:** `database/schema.sql`, `database/seed.sql`, `database/schema.dbml`, `docs/DATABASE_DESIGN.md`
+- **Prompt Summary:** Design a normalized 6-table InnoDB MySQL database (`users`, `groups`, `group_members`, `expenses`, `expense_splits`, `settlements`) using `DECIMAL` for money, safe deletion rules (`RESTRICT` on users, `CASCADE` on groups), unique constraints, indexes, realistic seed data, DBML diagram, and explanations of validation, rounding, and transactions.
+- **AI Output Summary:** Created SQL DDL with `CHECK` constraints and indexes, seed script with verified cent-level splits and pairwise balances, DBML schema, and database design documentation.
+- **Developer Modifications:** *[Developer: note any edits made after testing SQL import]*
+- **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 3. Phase 3 — UI/UX Design Plan
+- **Date:** 2026-11-29
+- **Feature / Artifact:** `docs/UI_DESIGN.md`
+- **Prompt Summary:** Design a modern, clean, accessible fintech UI/UX plan and design system using Tailwind CSS covering 11 pages, dashboard KPIs, group details, design tokens, components, and responsive layouts.
+- **AI Output Summary:** Produced UI/UX specification with WCAG-checked color contrast palette, typography scale, component patterns, Mermaid IA diagram, page layouts, and approved folder structure adjustments.
+- **Developer Modifications:** Developer proposed the target directory layout (`app/`, `config/`, `database/`, `public/`, `views/`, `routes/`, `storage/`, `tests/`) and approved security adjustments (`.env`, `.htaccess`, `routes/api.php`, `views/errors/`).
+- **Reason:** Align project layout with XAMPP deployment and keep application internals outside `public/`.
+
+---
+
+### 4. Phase 4 — PHP OOP Project Foundation
+- **Date:** 2026-11-29
+- **Feature / Artifact:** `app/Core/*`, `app/Middleware/CsrfMiddleware.php`, `app/Helpers/*`, `config/*`, `public/*`, `routes/*`, `views/*`, `.htaccess`, `.env.example`
+- **Prompt Summary:** Create the PHP 8+ OOP foundation using PDO, centralized `Database`, `.env` / `Config` loading, `JsonResponse`, `Router`, reusable `View` layouts, `ErrorHandler` + `Logger`, secure `Session`, `Csrf` helper, and `public/` document root protection.
+- **AI Output Summary:** Built framework-free PSR-4 autoloader, front controller, base-path-aware router, hardened session manager, CSRF middleware, centralized error/exception handler, and foundation home/error views.
+- **Developer Modifications:** *[Developer: note `.env` creation, XAMPP vhost/Apache setup, or any code edits]*
+- **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 5. Phase 5 — Authentication & Profile Management
+- **Date:** 2026-11-30
+- **Feature / Artifact:** `app/Core/Auth.php`, `app/Models/User.php`, `app/Services/AuthService.php`, `app/Helpers/Validator.php`, `app/Middleware/AuthMiddleware.php`, `app/Middleware/GuestMiddleware.php`, `app/Controllers/AuthController.php`, `app/Controllers/ProfileController.php`, `views/auth/*`, `views/profile/*`, `public/assets/js/auth.js`, `tests/AuthTest.php`
+- **Prompt Summary:** Implement signup, login, logout, session authentication, protected route middleware, profile view, edit profile, and change password with client + server validation, `password_hash()`/`password_verify()`, PDO prepared statements, session ID regeneration, CSRF protection, duplicate email prevention, generic login errors, current password check on password change, and automated tests.
+- **AI Output Summary:** Implemented `User` model, `Validator`, `AuthService`, `Auth` session manager, `AuthMiddleware`/`GuestMiddleware`, `AuthController`, `ProfileController`, accessible Tailwind views, client-side `auth.js` validation with live password rules, and `tests/AuthTest.php` covering 12 test cases.
+- **Developer Modifications:** *[Developer: document any changes you made during review or manual testing]*
+- **Reason:** *[Developer: state reasons for modifications]*

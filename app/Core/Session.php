@@ -16,6 +16,8 @@ namespace App\Core;
 final class Session
 {
     private const FLASH_KEY = '_flash';
+    private const OLD_INPUT_KEY = '_old';
+    private const ERRORS_KEY = '_errors';
 
     /** @param array{name: string, samesite: string} $config */
     public static function start(array $config, bool $secure): void
@@ -102,5 +104,49 @@ final class Session
         unset($_SESSION[self::FLASH_KEY]);
 
         return is_array($messages) ? $messages : [];
+    }
+
+    /**
+     * Store safe form input across a validation redirect.
+     * Sensitive fields (passwords, CSRF token) are stripped.
+     *
+     * @param array<string, mixed> $input
+     */
+    public static function flashOldInput(array $input): void
+    {
+        $blocked = ['password', 'password_confirmation', 'current_password', 'new_password', 'confirm_password', '_csrf'];
+        $safe = [];
+
+        foreach ($input as $key => $value) {
+            if (is_string($key) && !in_array($key, $blocked, true) && is_scalar($value)) {
+                $safe[$key] = (string) $value;
+            }
+        }
+
+        $_SESSION[self::OLD_INPUT_KEY] = $safe;
+    }
+
+    /** @return array<string, string> */
+    public static function pullOldInput(): array
+    {
+        $old = $_SESSION[self::OLD_INPUT_KEY] ?? [];
+        unset($_SESSION[self::OLD_INPUT_KEY]);
+
+        return is_array($old) ? $old : [];
+    }
+
+    /** @param array<string, string> $errors */
+    public static function flashErrors(array $errors): void
+    {
+        $_SESSION[self::ERRORS_KEY] = $errors;
+    }
+
+    /** @return array<string, string> */
+    public static function pullErrors(): array
+    {
+        $errors = $_SESSION[self::ERRORS_KEY] ?? [];
+        unset($_SESSION[self::ERRORS_KEY]);
+
+        return is_array($errors) ? $errors : [];
     }
 }

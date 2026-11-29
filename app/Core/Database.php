@@ -22,6 +22,12 @@ final class Database
 {
     private static ?PDO $connection = null;
 
+    /** Override the PDO instance (intended for automated tests). */
+    public static function setConnection(?PDO $pdo): void
+    {
+        self::$connection = $pdo;
+    }
+
     public static function connection(): PDO
     {
         if (self::$connection !== null) {

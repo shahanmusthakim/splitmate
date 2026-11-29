@@ -1,11 +1,13 @@
 <?php
 
+use App\Core\Auth;
 use App\Core\Config;
 use App\Core\Url;
 use App\Helpers\Html;
 
 /** @var string $content */
 $pageTitle = $title ?? Config::get('app.name', 'SplitMate');
+$authUser = Auth::user();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -43,10 +45,29 @@ $pageTitle = $title ?? Config::get('app.name', 'SplitMate');
                 <span><?= Html::e(Config::get('app.name', 'SplitMate')) ?></span>
             </a>
 
-            <nav aria-label="Primary" class="flex items-center gap-3">
-                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                    Foundation Ready
-                </span>
+            <nav aria-label="Primary" class="flex items-center gap-2 sm:gap-3">
+                <?php if ($authUser !== null): ?>
+                    <a href="<?= Html::e(Url::to('/profile')) ?>"
+                       class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                        <?= Html::e($authUser['full_name']) ?>
+                    </a>
+                    <form method="POST" action="<?= Html::e(Url::to('/logout')) ?>" class="inline">
+                        <?= Html::csrfField() ?>
+                        <button type="submit"
+                                class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                            Log out
+                        </button>
+                    </form>
+                <?php else: ?>
+                    <a href="<?= Html::e(Url::to('/login')) ?>"
+                       class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                        Log in
+                    </a>
+                    <a href="<?= Html::e(Url::to('/signup')) ?>"
+                       class="inline-flex h-9 items-center rounded-lg bg-indigo-600 px-3.5 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                        Sign up
+                    </a>
+                <?php endif; ?>
             </nav>
         </div>
     </header>
@@ -64,5 +85,6 @@ $pageTitle = $title ?? Config::get('app.name', 'SplitMate');
     </footer>
 
     <script src="<?= Html::e(Url::asset('js/app.js')) ?>"></script>
+    <script src="<?= Html::e(Url::asset('js/auth.js')) ?>"></script>
 </body>
 </html>
