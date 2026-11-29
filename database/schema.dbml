@@ -1,0 +1,93 @@
+// ============================================================
+// SplitMate — Database Schema (DBML)
+// For visualization at https://dbdiagram.io
+// ============================================================
+
+Table users {
+    id            int [pk, increment, note: 'Auto-incrementing primary key']
+    full_name     varchar(100) [not null, note: 'User display name']
+    email         varchar(255) [not null, unique, note: 'Login email, must be unique']
+    password_hash varchar(255) [not null, note: 'Bcrypt hash via password_hash()']
+    created_at    timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Account creation time']
+    updated_at    timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Last profile update time']
+
+    Note: 'Registered user accounts. Email is the unique identifier for login.'
+}
+
+Table groups {
+    id            int [pk, increment, note: 'Auto-incrementing primary key']
+    name          varchar(100) [not null, note: 'Group display name']
+    description   varchar(500) [null, note: 'Optional group description']
+    created_by    int [not null, ref: > users.id, note: 'FK to users.id — group creator']
+    currency_code char(3) [not null, default: 'USD', note: 'ISO 4217 currency code']
+    created_at    timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Group creation time']
+
+    Note: 'Expense groups. The creator is auto-assigned as admin via group_members.'
+}
+
+Table group_members {
+    id        int [pk, increment, note: 'Auto-incrementing primary key']
+    group_id  int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
+    user_id   int [not null, ref: > users.id, note: 'FK to users.id — RESTRICT on delete']
+    role      enum('admin','member') [not null, default: 'member', note: 'admin = group creator; member = regular participant']
+    status    enum('active','inactive') [not null, default: 'active', note: 'active = current member; inactive = left the group']
+    joined_at timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'When user joined the group']
+
+    indexes {
+        (group_id, user_id) [unique, name: 'uk_group_members_group_user', note: 'Prevent duplicate membership']
+        user_id [name: 'idx_group_members_user', note: 'Find all groups for a user']
+    }
+
+    Note: 'Junction table linking users to groups with roles. Unique constraint prevents duplicate membership.'
+}
+
+Table expenses {
+    id           int [pk, increment, note: 'Auto-incrementing primary key']
+    group_id     int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
+    paid_by      int [not null, ref: > users.id, note: 'FK to users.id — the member who paid']
+    description  varchar(255) [not null, note: 'What the expense was for']
+    amount       decimal(10,2) [not null, note: 'Total expense amount, must be > 0']
+    expense_date date [not null, note: 'When the expense occurred']
+    created_by   int [not null, ref: > users.id, note: 'FK to users.id — who recorded this expense']
+    created_at   timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Record creation time']
+
+    indexes {
+        group_id [name: 'idx_expenses_group', note: 'Find all expenses in a group']
+        paid_by [name: 'idx_expenses_paid_by', note: 'Find all expenses paid by a user']
+    }
+
+    Note: 'Shared expenses recorded within a group. Amount uses DECIMAL to avoid floating-point errors.'
+}
+
+Table expense_splits {
+    id         int [pk, increment, note: 'Auto-incrementing primary key']
+    expense_id int [not null, ref: > expenses.id, note: 'FK to expenses.id — CASCADE on delete']
+    user_id    int [not null, ref: > users.id, note: 'FK to users.id — the participant']
+    amount     decimal(10,2) [not null, note: 'This participants share, must be > 0']
+
+    indexes {
+        (expense_id, user_id) [unique, name: 'uk_expense_splits_expense_user', note: 'One entry per participant per expense']
+        user_id [name: 'idx_expense_splits_user', note: 'Find all splits for a user']
+    }
+
+    Note: 'Per-participant share of each expense. Sum of all splits for an expense must equal the expense amount.'
+}
+
+Table settlements {
+    id              int [pk, increment, note: 'Auto-incrementing primary key']
+    group_id        int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
+    paid_by         int [not null, ref: > users.id, note: 'FK to users.id — the person paying off debt']
+    paid_to         int [not null, ref: > users.id, note: 'FK to users.id — the person receiving payment']
+    amount          decimal(10,2) [not null, note: 'Settlement amount, must be > 0']
+    settlement_date date [not null, note: 'When the settlement occurred']
+    created_by      int [not null, ref: > users.id, note: 'FK to users.id — who recorded this settlement']
+    status          enum('confirmed','pending') [not null, default: 'confirmed', note: 'Settlement status']
+    created_at      timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Record creation time']
+
+    indexes {
+        group_id [name: 'idx_settlements_group', note: 'Find all settlements in a group']
+        (group_id, paid_by, paid_to) [name: 'idx_settlements_group_users', note: 'Balance queries between two users']
+    }
+
+    Note: 'Payments between members to settle outstanding debts. Amount must not exceed the outstanding balance.'
+}
