@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+/**
+ * Secure session wrapper.
+ *
+ * Cookie hardening (NFR-06):
+ *  - HttpOnly: JavaScript cannot read the session cookie (limits XSS impact).
+ *  - Secure: cookie only sent over HTTPS when the site runs on HTTPS.
+ *  - SameSite: cookie not sent on cross-site requests.
+ *  - Strict mode: PHP rejects session IDs it did not create (session fixation).
+ */
+final class Session
+{
+    private const FLASH_KEY = '_flash';
+
+    /** @param array{name: string, samesite: string} $config */
+    public static function start(array $config, bool $secure): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
+
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.use_trans_sid', '0');
+        ini_set('session.cookie_httponly', '1');
+
+        $sameSite = in_array($config['samesite'], ['Strict', 'Lax'], true) ? $config['samesite'] : 'Strict';
+
+        session_name($config['name']);
+        session_set_cookie_params([
+            'lifetime' => 0,       // Expires when the browser closes.
+            'path'     => '/',
+            'secure'   => $secure,
+            'httponly' => true,
+            'samesite' => $sameSite,
+        ]);
+
+        session_start();
+    }
+
+    public static function get(string $key, mixed $default = null): mixed
+    {
+        return $_SESSION[$key] ?? $default;
+    }
+
+    public static function set(string $key, mixed $value): void
+    {
+        $_SESSION[$key] = $value;
+    }
+
+    public static function has(string $key): bool
+    {
+        return array_key_exists($key, $_SESSION ?? []);
+    }
+
+    public static function forget(string $key): void
+    {
+        unset($_SESSION[$key]);
+    }
+
+    /** Issue a new session ID. Call after login and privilege changes. */
+    public static function regenerate(): void
+    {
+        session_regenerate_id(true);
+    }
+
+    /** Remove all session data and expire the cookie. Used on logout. */
+    public static function destroy(): void
+    {
+        $_SESSION = [];
+
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(session_name(), '', [
+                'expires'  => time() - 3600,
+                'path'     => $params['path'],
+                'domain'   => $params['domain'],
+                'secure'   => $params['secure'],
+                'httponly' => $params['httponly'],
+                'samesite' => $params['samesite'],
+            ]);
+        }
+
+        session_destroy();
+    }
+
+    /** Store a one-time message shown on the next page load. */
+    public static function flash(string $type, string $message): void
+    {
+        $_SESSION[self::FLASH_KEY][$type] = $message;
+    }
+
+    /** @return array<string, string> Flash messages, removed once read. */
+    public static function pullFlashes(): array
+    {
+        $messages = $_SESSION[self::FLASH_KEY] ?? [];
+        unset($_SESSION[self::FLASH_KEY]);
+
+        return is_array($messages) ? $messages : [];
+    }
+}

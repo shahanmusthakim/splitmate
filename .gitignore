@@ -13,7 +13,8 @@ desktop.ini
 
 # Logs and temporary files
 *.log
-logs/
+storage/logs/*.log
+!storage/logs/.gitkeep
 tmp/
 
 # Dependency directories (if any added locally)
