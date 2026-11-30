@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Auth;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Session;
+use App\Core\Url;
+use App\Core\View;
+use App\Helpers\JsonResponse;
+use App\Helpers\Money;
+use App\Services\ExpenseService;
+use App\Services\GroupService;
+
+/**
+ * Handles creating, viewing, editing, deleting, and filtering group expenses.
+ */
+final class ExpenseController extends BaseController
+{
+    private const SCRIPTS = ['js/expenses.js'];
+
+    private ExpenseService $expenses;
+    private GroupService $groups;
+
+    public function __construct(?ExpenseService $expenses = null, ?GroupService $groups = null)
+    {
+        $this->expenses = $expenses ?? new ExpenseService();
+        $this->groups = $groups ?? new GroupService();
+    }
+
+    public function create(Request $request, string $id): void
+    {
+        $groupId = $this->parseId($id, 'This group could not be found.');
+        $details = $this->groups->details($groupId, $this->userId());
+
+        $old = Session::pullOldInput();
+        $members = $details['members'];
+        $defaultParticipants = array_map(static fn (array $m): int => (int) $m['user_id'], $members);
+
+        View::render('expenses/create', [
+            'title'           => 'Add expense — ' . $details['group']['name'],
+            'group'           => $details['group'],
+            'members'         => $members,
+            'currentUserId'   => $this->userId(),
+            'errors'          => Session::pullErrors(),
+            'old'             => $old,
+            'participantIds'  => $this->resolveSelectedParticipants($old, $defaultParticipants),
+            'scripts'         => self::SCRIPTS,
+        ]);
+    }
+
+    public function store(Request $request, string $id): void
+    {
+        $groupId = $this->parseId($id, 'This group could not be found.');
+        $input = $request->all();
+        $result = $this->expenses->create($groupId, $this->userId(), $input);
+
+        if ($request->wantsJson() && $result['success']) {
+            Session::flash('success', $result['message']);
+        }
+
+        $this->respond(
+            $request,
+            $result,
+            "/groups/{$groupId}",
+            "/groups/{$groupId}/expenses/create",
+            [
+                'expense_id' => $result['expense_id'] ?? null,
+                'redirect'   => Url::to("/groups/{$groupId}"),
+            ],
+            $input
+        );
+    }
+
+    public function edit(Request $request, string $id, string $expenseId): void
+    {
+        $groupId = $this->parseId($id, 'This group could not be found.');
+        $expId = $this->parseId($expenseId, 'This expense could not be found.');
+
+        $data = $this->expenses->getForEdit($groupId, $expId, $this->userId());
+        $old = Session::pullOldInput();
+
+        View::render('expenses/edit', [
+            'title'          => 'Edit expense — ' . $data['group']['name'],
+            'group'          => $data['group'],
+            'expense'        => $data['expense'],
+            'members'        => $data['members'],
+            'currentUserId'  => $this->userId(),
+            'errors'         => Session::pullErrors(),
+            'old'            => $old,
+            'participantIds' => $this->resolveSelectedParticipants($old, $data['participant_ids']),
+            'scripts'        => self::SCRIPTS,
+        ]);
+    }
+
+    public function update(Request $request, string $id, string $expenseId): void
+    {
+        $groupId = $this->parseId($id, 'This group could not be found.');
+        $expId = $this->parseId($expenseId, 'This expense could not be found.');
+        $input = $request->all();
+        $result = $this->expenses->update($groupId, $expId, $this->userId(), $input);
+
+        if ($request->wantsJson() && $result['success']) {
+            Session::flash('success', $result['message']);
+        }
+
+        $this->respond(
+            $request,
+            $result,
+            "/groups/{$groupId}",
+            "/groups/{$groupId}/expenses/{$expId}/edit",
+            [
+                'expense_id' => $expId,
+                'redirect'   => Url::to("/groups/{$groupId}"),
+            ],
+            $input
+        );
+    }
+
+    public function destroy(Request $request, string $id, string $expenseId): void
+    {
+        $groupId = $this->parseId($id, 'This group could not be found.');
+        $expId = $this->parseId($expenseId, 'This expense could not be found.');
+        $result = $this->expenses->delete($groupId, $expId, $this->userId());
+
+        $this->respond(
+            $request,
+            $result,
+            "/groups/{$groupId}",
+            "/groups/{$groupId}",
+            ['expense_id' => $expId]
+        );
+    }
+
+    /**
+     * JSON API endpoint for listing/filtering/paginating expenses via Fetch.
+     */
+    public function apiList(Request $request, string $id): void
+    {
+        $groupId = $this->parseId($id, 'This group could not be found.');
+        $filters = [
+            'q'         => (string) $request->query('q', ''),
+            'paid_by'   => ctype_digit((string) $request->query('paid_by', '')) ? (int) $request->query('paid_by') : null,
+            'date_from' => (string) $request->query('date_from', ''),
+            'date_to'   => (string) $request->query('date_to', ''),
+        ];
+        $page = ctype_digit((string) $request->query('page', '1')) ? (int) $request->query('page', '1') : 1;
+
+        $paginated = $this->expenses->listForGroup($groupId, $this->userId(), $filters, $page);
+        $paginated['total_formatted'] = Money::format($paginated['total_cents']);
+
+        JsonResponse::success($paginated);
+    }
+
+    private function userId(): int
+    {
+        $userId = Auth::id();
+        if ($userId === null) {
+            throw new HttpException(401);
+        }
+
+        return $userId;
+    }
+
+    private function parseId(string $value, string $notFoundMessage): int
+    {
+        if (!ctype_digit($value) || (int) $value < 1) {
+            throw new HttpException(404, $notFoundMessage);
+        }
+
+        return (int) $value;
+    }
+
+    /**
+     * @param array<string, mixed> $old
+     * @param array<int, int> $fallback
+     * @return array<int, int>
+     */
+    private function resolveSelectedParticipants(array $old, array $fallback): array
+    {
+        if (isset($old['participants']) && is_array($old['participants'])) {
+            return array_values(array_map('intval', $old['participants']));
+        }
+
+        return $fallback;
+    }
+}

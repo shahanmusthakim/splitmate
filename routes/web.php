@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\AuthController;
+use App\Controllers\ExpenseController;
 use App\Controllers\GroupController;
 use App\Controllers\HomeController;
 use App\Controllers\ProfileController;
@@ -42,4 +43,11 @@ return static function (Router $router): void {
     $router->post('/groups/{id}/members', [GroupController::class, 'addMember'], $auth);
     $router->post('/groups/{id}/members/{userId}/remove', [GroupController::class, 'removeMember'], $auth);
     $router->post('/groups/{id}/members/{userId}/role', [GroupController::class, 'changeRole'], $auth);
+
+    // Expenses (authenticated; group membership & permissions enforced in ExpenseService)
+    $router->get('/groups/{id}/expenses/create', [ExpenseController::class, 'create'], $auth);
+    $router->post('/groups/{id}/expenses', [ExpenseController::class, 'store'], $auth);
+    $router->get('/groups/{id}/expenses/{expenseId}/edit', [ExpenseController::class, 'edit'], $auth);
+    $router->post('/groups/{id}/expenses/{expenseId}', [ExpenseController::class, 'update'], $auth);
+    $router->post('/groups/{id}/expenses/{expenseId}/delete', [ExpenseController::class, 'destroy'], $auth);
 };

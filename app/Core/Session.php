@@ -118,15 +118,20 @@ final class Session
         $safe = [];
 
         foreach ($input as $key => $value) {
-            if (is_string($key) && !in_array($key, $blocked, true) && is_scalar($value)) {
+            if (!is_string($key) || in_array($key, $blocked, true)) {
+                continue;
+            }
+            if (is_scalar($value)) {
                 $safe[$key] = (string) $value;
+            } elseif (is_array($value)) {
+                $safe[$key] = array_values(array_map('strval', array_filter($value, 'is_scalar')));
             }
         }
 
         $_SESSION[self::OLD_INPUT_KEY] = $safe;
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, string|array<int, string>> */
     public static function pullOldInput(): array
     {
         $old = $_SESSION[self::OLD_INPUT_KEY] ?? [];

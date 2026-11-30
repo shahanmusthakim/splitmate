@@ -9,6 +9,7 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Session;
 use App\Core\View;
+use App\Services\ExpenseService;
 use App\Services\GroupService;
 
 /**
@@ -19,13 +20,15 @@ use App\Services\GroupService;
  */
 final class GroupController extends BaseController
 {
-    private const SCRIPTS = ['js/groups.js'];
+    private const SCRIPTS = ['js/groups.js', 'js/expenses.js'];
 
     private GroupService $groups;
+    private ExpenseService $expenses;
 
-    public function __construct(?GroupService $groups = null)
+    public function __construct(?GroupService $groups = null, ?ExpenseService $expenses = null)
     {
         $this->groups = $groups ?? new GroupService();
+        $this->expenses = $expenses ?? new ExpenseService(null, null, null, $this->groups);
     }
 
     public function index(Request $request): void
@@ -61,12 +64,23 @@ final class GroupController extends BaseController
         $groupId = $this->parseId($id);
         $details = $this->groups->details($groupId, $this->userId());
 
+        $filters = [
+            'q'         => trim((string) $request->query('q', '')),
+            'paid_by'   => ctype_digit((string) $request->query('paid_by', '')) ? (int) $request->query('paid_by') : null,
+            'date_from' => trim((string) $request->query('date_from', '')),
+            'date_to'   => trim((string) $request->query('date_to', '')),
+        ];
+        $page = ctype_digit((string) $request->query('page', '1')) ? (int) $request->query('page', '1') : 1;
+        $expensesPage = $this->expenses->listForGroup($groupId, $this->userId(), $filters, $page, 8);
+
         View::render('groups/show', [
             'title'         => $details['group']['name'],
             'group'         => $details['group'],
             'members'       => $details['members'],
             'isAdmin'       => $details['membership']['role'] === 'admin',
             'currentUserId' => $this->userId(),
+            'expensesData'  => $expensesPage,
+            'filters'       => $filters,
             'errors'        => Session::pullErrors(),
             'old'           => Session::pullOldInput(),
             'scripts'       => self::SCRIPTS,
