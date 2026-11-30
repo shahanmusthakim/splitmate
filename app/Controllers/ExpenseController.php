@@ -12,6 +12,7 @@ use App\Core\Url;
 use App\Core\View;
 use App\Helpers\JsonResponse;
 use App\Helpers\Money;
+use App\Helpers\Validator;
 use App\Services\ExpenseService;
 use App\Services\GroupService;
 
@@ -144,8 +145,8 @@ final class ExpenseController extends BaseController
         $filters = [
             'q'         => (string) $request->query('q', ''),
             'paid_by'   => ctype_digit((string) $request->query('paid_by', '')) ? (int) $request->query('paid_by') : null,
-            'date_from' => (string) $request->query('date_from', ''),
-            'date_to'   => (string) $request->query('date_to', ''),
+            'date_from' => Validator::sanitizeDateFilter((string) $request->query('date_from', '')),
+            'date_to'   => Validator::sanitizeDateFilter((string) $request->query('date_to', '')),
         ];
         $page = ctype_digit((string) $request->query('page', '1')) ? (int) $request->query('page', '1') : 1;
 

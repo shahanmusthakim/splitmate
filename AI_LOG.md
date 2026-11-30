@@ -105,3 +105,13 @@ This document records major AI-assisted work across the SplitMate project, inclu
 - **AI Output Summary:** Created RFC 4180 `Csv` helper (UTF-8 BOM, empty-escape quote doubling, formula-trigger prefixing, filename slugging), added unpaginated `allForGroup()` queries in `Expense` and `Settlement`, implemented `ExportService` and `ExportController` (`GET /groups/{id}/export` behind `AuthMiddleware`), added an `Export CSV` button on `groups/show`, and wrote 6 tests in `tests/ExportTest.php`.
 - **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
 - **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 10. Phase 10 — Security & Functional Application Audit
+- **Date:** 2026-11-30
+- **Feature / Artifact:** `docs/TEST_REPORT.md`, `tests/SecurityAuditTest.php`, `app/Helpers/Validator.php`, `app/Controllers/GroupController.php`, `app/Controllers/ExpenseController.php`, `app/Middleware/AuthMiddleware.php`, `.htaccess`, `public/assets/js/dashboard.js`
+- **Prompt Summary:** Perform a complete security, functional, and UI audit against project requirements, fix issues one at a time, re-run tests, and produce an honest test report at `docs/TEST_REPORT.md`.
+- **AI Output Summary:** Audited SQL queries, PDO prepared statements, sessions, CSRF, authz/IDOR, XSS escaping, `.htaccess`, CSV formula injection, error handling, and financial precision. Fixed unvalidated `date_from`/`date_to` filter strings (`Validator::sanitizeDateFilter`), hardened root `.htaccess` against `AI_LOG.md`/dotfiles, added `Cache-Control: no-store` on authenticated responses, fixed hardcoded `$` on the dashboard chart Y-axis, added 6 security tests in `tests/SecurityAuditTest.php` (60/60 tests passing across 7 suites), and documented results honestly in `docs/TEST_REPORT.md`.
+- **Developer Modifications:** *[Developer: document any edits or live XAMPP/MySQL test updates]*
+- **Reason:** *[Developer: state reasons for modifications]*

@@ -9,6 +9,7 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Session;
 use App\Core\View;
+use App\Helpers\Validator;
 use App\Services\BalanceService;
 use App\Services\ExpenseService;
 use App\Services\GroupService;
@@ -77,8 +78,8 @@ final class GroupController extends BaseController
         $filters = [
             'q'         => trim((string) $request->query('q', '')),
             'paid_by'   => ctype_digit((string) $request->query('paid_by', '')) ? (int) $request->query('paid_by') : null,
-            'date_from' => trim((string) $request->query('date_from', '')),
-            'date_to'   => trim((string) $request->query('date_to', '')),
+            'date_from' => Validator::sanitizeDateFilter((string) $request->query('date_from', '')),
+            'date_to'   => Validator::sanitizeDateFilter((string) $request->query('date_to', '')),
         ];
         $page = ctype_digit((string) $request->query('page', '1')) ? (int) $request->query('page', '1') : 1;
         $expensesPage = $this->expenses->listForGroup($groupId, $this->userId(), $filters, $page, 8);

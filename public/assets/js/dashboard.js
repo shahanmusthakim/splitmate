@@ -22,9 +22,11 @@
     const retryBtn = root.querySelector('[data-dashboard-retry]');
 
     let currentMonths = 6;
+    let currencyPrefix = '$';
     let monthlyChartInstance = null;
     let groupChartInstance = null;
 
+    const SYMBOLS = { USD: '$', CAD: 'CA$', AUD: 'A$', EUR: '€', GBP: '£', BDT: '৳', INR: '₹' };
     const CHART_COLORS = ['#4F46E5', '#0EA5E9', '#10B981', '#F59E0B', '#EC4899', '#8B5CF6', '#64748B'];
 
     function setState(state, message = '') {
@@ -48,6 +50,9 @@
     }
 
     function renderStats(stats) {
+        const code = (stats.currency_code || 'USD').toUpperCase();
+        currencyPrefix = SYMBOLS[code] || `${code} `;
+
         root.querySelector('[data-stat="total_groups"]').textContent = String(stats.total_groups ?? 0);
         root.querySelector('[data-stat="total_paid"]').textContent = stats.total_paid_formatted || '$0.00';
         root.querySelector('[data-stat="you_owe"]').textContent = stats.you_owe_formatted || '$0.00';
@@ -103,7 +108,7 @@
                 scales: {
                     y: {
                         beginAtZero: true,
-                        ticks: { callback: (val) => '$' + Number(val).toFixed(0) },
+                        ticks: { callback: (val) => currencyPrefix + Number(val).toFixed(0) },
                         grid: { color: '#F1F5F9' },
                     },
                     x: { grid: { display: false } },

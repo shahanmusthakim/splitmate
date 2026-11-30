@@ -314,4 +314,20 @@ final class Validator
 
         return null;
     }
+
+    /**
+     * Validate an optional YYYY-MM-DD query filter date; returns '' if invalid
+     * so malformed user query strings never trigger MySQL strict DATE errors.
+     */
+    public static function sanitizeDateFilter(string $raw): string
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $trimmed);
+
+        return ($parsed !== false && $parsed->format('Y-m-d') === $trimmed) ? $trimmed : '';
+    }
 }

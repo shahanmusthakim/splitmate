@@ -3,8 +3,8 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Deny direct public access to application internals and configuration
-    RewriteRule ^(\.env|\.env\.example|\.git|app|config|database|docs|routes|storage|tests|views|README\.md)(/|$) - [F,L,NC]
+    # Deny direct public access to dotfiles, application internals, and docs
+    RewriteRule ^(\.|app|config|database|docs|routes|storage|tests|views|README\.md|AI_LOG\.md)(/|$) - [F,L,NC]
 
     # Fallback when XAMPP DocumentRoot points to htdocs instead of public/:
     # internally forward requests into public/

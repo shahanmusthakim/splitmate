@@ -21,6 +21,11 @@ final class AuthMiddleware implements Middleware
     public function handle(Request $request): void
     {
         if (Auth::check()) {
+            // Prevent browser back-button caching of private financial pages after logout.
+            if (!headers_sent()) {
+                header('Cache-Control: no-store, no-cache, must-revalidate');
+                header('Pragma: no-cache');
+            }
             return;
         }
 
