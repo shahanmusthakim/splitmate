@@ -65,3 +65,13 @@ This document records major AI-assisted work across the SplitMate project, inclu
 - **AI Output Summary:** Built `Group` and `GroupMember` models using PDO prepared statements and soft-deactivation (`status = 'inactive'`), `GroupService` with transactional membership and role checks, `GroupController` supporting both HTML and Fetch JSON responses, responsive Tailwind views, `groups.js` with Fetch add-member + client validation, and 10 automated tests in `tests/GroupTest.php`.
 - **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
 - **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 7. Phase 7 — Expense Management & Equal Splitting
+- **Date:** 2026-11-30
+- **Feature / Artifact:** `app/Helpers/Money.php`, `app/Services/SplitService.php`, `app/Models/Expense.php`, `app/Models/ExpenseSplit.php`, `app/Services/ExpenseService.php`, `app/Controllers/ExpenseController.php`, `views/expenses/*`, `views/partials/expense-form.php`, `views/groups/show.php`, `public/assets/js/expenses.js`, `tests/ExpenseTest.php`
+- **Prompt Summary:** Implement adding, viewing, editing, and deleting group expenses with equal splitting into `expense_splits`, exact decimal/integer-cent calculations without floats, deterministic rounding remainders, server-side payer/participant group-membership verification, database transactions, search/filter/pagination, Fetch API action with loading/feedback states, and automated tests.
+- **AI Output Summary:** Created float-free `Money` helper, deterministic `SplitService`, `Expense` and `ExpenseSplit` PDO models (with batch split loading and escaped search filters), transactional `ExpenseService` enforcing membership and edit/delete authorization, `ExpenseController` + `/api/groups/{id}/expenses` endpoint, live integer-cent split preview and Fetch submit/delete in `expenses.js`, and 10 automated tests in `tests/ExpenseTest.php` including SQLite trigger rollback tests.
+- **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
+- **Reason:** *[Developer: state reasons for modifications]*
