@@ -115,3 +115,13 @@ This document records major AI-assisted work across the SplitMate project, inclu
 - **AI Output Summary:** Audited SQL queries, PDO prepared statements, sessions, CSRF, authz/IDOR, XSS escaping, `.htaccess`, CSV formula injection, error handling, and financial precision. Fixed unvalidated `date_from`/`date_to` filter strings (`Validator::sanitizeDateFilter`), hardened root `.htaccess` against `AI_LOG.md`/dotfiles, added `Cache-Control: no-store` on authenticated responses, fixed hardcoded `$` on the dashboard chart Y-axis, added 6 security tests in `tests/SecurityAuditTest.php` (60/60 tests passing across 7 suites), and documented results honestly in `docs/TEST_REPORT.md`.
 - **Developer Modifications:** *[Developer: document any edits or live XAMPP/MySQL test updates]*
 - **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 11. Phase 11 — Final Project Documentation
+- **Date:** 2026-11-30
+- **Feature / Artifact:** `docs/PROPOSAL.md`, `docs/TECHNICAL_DOCUMENTATION.md`, `docs/USER_GUIDE.md`, `docs/CODE_WALKTHROUGH.md`, `README.md`
+- **Prompt Summary:** Read the complete implemented application and database schema, update `docs/PROPOSAL.md` and `README.md`, and write `docs/TECHNICAL_DOCUMENTATION.md`, `docs/USER_GUIDE.md`, and `docs/CODE_WALKTHROUGH.md` strictly from verified code and audit findings, including clearly marked screenshot placeholders and flagging any missing information (such as unmerged Dark Mode).
+- **AI Output Summary:** Updated `docs/PROPOSAL.md` to reflect the final 6-table schema (`expense_splits`) and implemented modules; wrote `docs/TECHNICAL_DOCUMENTATION.md` covering stack, architecture, all 6 tables/columns, Mermaid & ASCII ERDs, XAMPP/MySQL/env setup, tests, and security design; wrote `docs/USER_GUIDE.md` matching real form controls with 9 screenshot placeholders (`docs/screenshots/*.png`) and an honest pending section for Dark Mode; wrote `docs/CODE_WALKTHROUGH.md` explaining 4 core source files (`SplitService`, `SettlementService`, `BalanceService`, `Csv`), 3 design decisions, 3 real Phase 10 bug fixes, and 5 code/CLI screenshot placeholders; and updated `README.md`.
+- **Developer Modifications:** *[Developer: add captured screenshots, confirm Dark Mode implementation details, and note XAMPP `.env` / live verification results]*
+- **Reason:** *[Developer: state reasons for modifications]*

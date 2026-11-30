@@ -1,287 +1,130 @@
 # SplitMate — Project Proposal
 
-**Project Title:** SplitMate — Shared Expense and Debt Tracker
-**Developer:** Shahan Musthakim
-**Date:** 2026-11-29
-**Course:** University Final Project
+**Project Title:** SplitMate — Shared Expense and Debt Tracker  
+**Category:** University Final Project (Full-Stack Web Application)  
+**Technology Stack:** Vanilla PHP 8+ (OOP MVC + Services), MySQL 8+ (InnoDB / PDO), Tailwind CSS (Play CDN), Chart.js 4.4.7, Vanilla JavaScript (Fetch API)  
+**Author:** Shahan Musthakim  
+**Date:** 2026-11-30  
 
 ---
 
-## 1. Executive Summary
+## 1. Problem Statement
 
-**SplitMate** is a web-based shared expense management application designed for roommates, university students, and small teams who regularly split costs. The application enables users to create expense groups, record shared expenses, automatically calculate each participant's share through equal splitting, track outstanding balances between members, and record settlements — providing a transparent and reliable alternative to manual expense tracking.
+When groups of people — roommates, university students, travel companions, or small project teams — share everyday costs such as rent, utilities, groceries, meals, or travel bills, tracking who paid what and who owes whom quickly breaks down. Informal tracking via chat threads, spreadsheets, or memory is error-prone, lacks an audit trail, introduces rounding discrepancies, and frequently creates disputes.
 
----
-
-## 2. Problem Definition
-
-### 2.1 The Problem
-
-Groups of people who share expenses — whether splitting rent, buying groceries together, or sharing travel costs — face a common challenge: **accurately tracking who paid what and who owes whom.** Without a dedicated tool, groups resort to:
-
-- Mental arithmetic (unreliable, often forgotten)
-- Spreadsheets (tedious to maintain, error-prone, not shared in real time)
-- Text messages and notes (scattered, inconsistent, no calculations)
-
-These ad-hoc methods lead to:
-- **Incorrect balances** due to arithmetic mistakes
-- **Forgotten debts** when records are lost
-- **Disputes** among group members
-- **Awkward social situations** when debts are unresolved
-
-### 2.2 The Solution
-
-SplitMate provides a centralized, group-based expense tracker where:
-- Every expense is recorded with who paid and who participated.
-- Shares are calculated automatically with exact decimal precision.
-- Outstanding balances are always up to date.
-- Settlements are recorded and balances are updated atomically.
-- All members of a group see the same transparent data.
+**SplitMate** solves this problem by providing a transparent, auditable web application where group members record shared expenses, automatically split costs equally down to the exact cent, inspect dynamically derived net and pairwise balances, record verified partial or full debt settlements, analyze spending with interactive charts, and export spreadsheet-safe history.
 
 ---
 
-## 3. Project Objectives
+## 2. Target Users
 
-| # | Objective |
-|---|---|
-| O1 | Build a secure, functional web application using PHP OOP, MySQL, and modern frontend technologies. |
-| O2 | Implement user authentication with proper password hashing and session management. |
-| O3 | Enable group-based expense tracking with role-based access control (admin vs. member). |
-| O4 | Implement equal expense splitting with correct handling of rounding remainders. |
-| O5 | Calculate real-time net balances between group members. |
-| O6 | Allow members to record settlements that update balances atomically. |
-| O7 | Provide a responsive, mobile-friendly user interface. |
-| O8 | Demonstrate proper security practices: prepared statements, CSRF protection, input validation, and authorization enforcement. |
-| O9 | Maintain comprehensive project documentation. |
-
----
-
-## 4. Scope
-
-### 4.1 In Scope (MVP)
-
-- User registration and authentication (signup, login, logout)
-- User profile management
-- Group creation, editing, and deletion
-- Group member management (add / remove by admin)
-- Expense recording with payer and participant selection
-- Equal expense splitting with rounding remainder distribution
-- Net balance calculation per group
-- Settlement recording with validation
-- Dashboard with summary statistics
-- Spending charts using Chart.js
-- CSV export of group expenses
-- Responsive design for mobile and desktop
-- CSRF protection on all state-changing endpoints
-- Server-side authorization on all protected endpoints
-- Client-side and server-side input validation
-
-### 4.2 Out of Scope
-
-- Unequal or percentage-based splitting
-- Recurring expenses
-- Expense categories and tags
-- Receipt image uploads
-- Multi-currency support
-- Email notifications
-- Real-time push notifications
-- Debt simplification algorithms
-- Password reset via email
-- OAuth / social login
-- Public REST API with token authentication
-- Native mobile applications
-
----
-
-## 5. Technology Stack
-
-| Layer | Technology | Purpose |
+| User Segment | Typical Use Case | Key Need |
 |---|---|---|
-| **Frontend** | HTML5, CSS3, JavaScript | Structure, styling, and interactivity |
-| **CSS Framework** | Tailwind CSS | Responsive, utility-first styling |
-| **Backend** | PHP 8+ (OOP) | Server-side logic, routing, and API endpoints |
-| **Database** | MySQL | Persistent data storage |
-| **Async Requests** | Fetch API | Client-server communication without page reloads |
-| **Charts** | Chart.js | Visual spending summaries |
-| **Local Environment** | XAMPP | Apache + MySQL + PHP development server |
-| **Version Control** | Git + GitHub | Source code management and collaboration history |
+| **University Students** | Dorms, shared apartments, cafeteria runs, and group study supplies | Fast browser access with no app install and transparent math |
+| **Roommates** | Monthly rent, electricity, Wi-Fi, groceries, and household supplies | Clear record of recurring bills and partial settlements over time |
+| **Small Teams** | Shared workspace snacks, hackathon costs, or team subscriptions | Role-separated admin and member controls without clutter |
+| **Friends on Trips** | Group accommodation, fuel, tickets, and dining during weekend trips | Pairwise balance visibility and clean final settlement |
 
 ---
 
-## 6. Architecture Overview
+## 3. Core Features (Implemented in Final Application)
 
-### 6.1 Application Architecture
+### 3.1 Authentication & User Profile Management
+- Secure registration (`/signup`) with full-name, unique email, strong password rules (minimum 8 characters, uppercase, lowercase, digit), and confirmation validation.
+- Login (`/login`) with `password_verify()`, generic credential error messages, session fixation prevention (`Session::regenerate()`), and CSRF token regeneration.
+- Server-side session logout (`POST /logout`) and cache-control hardening (`no-store`) on authenticated responses.
+- Profile management (`/profile`) allowing users to update their display name and change their password after verifying their current password.
 
-SplitMate follows an **MVC-inspired PHP OOP architecture**:
+### 3.2 Group Management & Role-Based Permissions
+- Create groups (`/groups/create`) with name, optional description (up to 500 characters), and fixed display currency (`USD`, `EUR`, `GBP`, `BDT`, `INR`, `CAD`, `AUD`).
+- Automatic `admin` assignment to the group creator; admins can add registered users by email, promote/demote roles (`admin` / `member`), remove members, edit group metadata, and delete groups (`ON DELETE CASCADE`).
+- Last-admin safeguard preventing removal or demotion of the final active admin, and soft-deactivation (`status = 'inactive'`) when members leave or are removed so historical expense and settlement ledgers stay intact.
 
-```
-┌─────────────────────────────────────────────────┐
-│                   Browser                        │
-│  HTML/CSS/JS + Tailwind + Chart.js              │
-│  Fetch API for async requests                   │
-└──────────────────┬──────────────────────────────┘
-                   │ HTTP Requests
-┌──────────────────▼──────────────────────────────┐
-│              PHP Router (index.php)              │
-│  Parses URL → dispatches to Controller          │
-└──────────────────┬──────────────────────────────┘
-                   │
-┌──────────────────▼──────────────────────────────┐
-│              Controllers                         │
-│  AuthController, GroupController,               │
-│  ExpenseController, SettlementController        │
-│  - Validate input                               │
-│  - Check authorization                          │
-│  - Call models                                  │
-│  - Return views or JSON                         │
-└──────────────────┬──────────────────────────────┘
-                   │
-┌──────────────────▼──────────────────────────────┐
-│              Models                              │
-│  User, Group, GroupMember, Expense,             │
-│  ExpenseShare, Settlement                       │
-│  - Encapsulate business logic                   │
-│  - Execute database queries via PDO             │
-│  - Use prepared statements exclusively          │
-└──────────────────┬──────────────────────────────┘
-                   │
-┌──────────────────▼──────────────────────────────┐
-│              MySQL Database                      │
-│  Tables: users, groups, group_members,          │
-│  expenses, expense_shares, settlements          │
-└─────────────────────────────────────────────────┘
-```
+### 3.3 Expense Recording & Deterministic Equal Splitting
+- Record, edit, and delete group expenses with description, positive amount (`0.01` to `999,999.99`), date (`YYYY-MM-DD`), payer, and selected active participants.
+- Live client-side split preview alongside authoritative server-side equal splitting via `SplitService` using integer-cent arithmetic (`Money` helper) with deterministic `+1` cent remainder distribution to the first participants in order.
+- Search by description (`LIKE`-escaped), filter by payer or date range (`date_from` / `date_to`), and paginate group expense lists (8 items per page in `groups/show`), plus Fetch API expense submission and deletion.
+- Strict authorization: any active member can view/add expenses; only a group admin or the expense creator can edit or delete an expense.
 
-### 6.2 Key Design Decisions
+### 3.4 Dynamic Balance Engine & Concurrency-Safe Settlements
+- Real-time balances derived dynamically from `expenses`, `expense_splits`, and `confirmed` `settlements` inside `BalanceService` — never stored as mutable cached balance columns.
+- Zero-sum invariant enforcement across all active and historical participants in each group, plus net pairwise debt summaries ("You owe X" / "X owes you").
+- Transactional settlement modal (`POST /groups/{id}/settlements`) with MySQL `FOR UPDATE` row locking (`Group::lockRow()` and `BalanceService::pairwiseOwedCents(..., true)`), server-side overpayment rejection, spoofed-payer rejection, and single-use `submission_token` protection against double submission.
+- Global Settlement History page (`/settlements`) with filtering by group and direction (`All settlements`, `Paid by me`, `Paid to me`).
 
-| Decision | Rationale |
+### 3.5 Interactive Dashboard & Analytics
+- Real-time KPI summary cards on `/dashboard` loaded via Fetch (`GET /api/dashboard`): **Total groups**, **You paid**, **You owe**, and **Owed to you**.
+- Interactive **Chart.js 4.4.7** charts:
+  - **Monthly expenses** bar chart comparing **Your share** vs. **Paid by you** across a toggleable **6-month** or **12-month** range.
+  - **Spending by group** doughnut chart showing total shared expenses per group.
+- Recent balances, recent expenses (up to 5), recent confirmed settlements (up to 5), skeleton loading states, empty-group states, and retryable error states.
+
+### 3.6 Spreadsheet-Safe CSV Export
+- Group members can export any authorized group's combined expense and settlement history (`GET /groups/{id}/export`).
+- RFC 4180 CSV encoding with UTF-8 BOM for spreadsheet compatibility, safe filename generation (`splitmate-{group-slug}-{date}.csv`), numeric precision normalization, no exposure of user emails or password hashes, and CSV formula-injection neutralization (`Csv::sanitizeCell()`).
+
+### 3.7 Security & Audit Hardening
+- Global `CsrfMiddleware`, `AuthMiddleware`, `GuestMiddleware`, PDO real prepared statements (`ATTR_EMULATE_PREPARES => false`), `Html::e()` output escaping, `ErrorHandler` + redacted `Logger`, Apache `.htaccess` protection against internal directories/dotfiles/`AI_LOG.md`, and 60 automated tests across 7 suites (`tests/*.php`).
+
+### 3.8 Independent Developer Feature — User-Specific Dark Mode
+- **Requirement:** At least one feature must be implemented independently by the developer without AI-generated code.
+- **Selected Feature:** User-specific Dark Mode preference (CSS variables, DOM toggle, database persistence across refreshes and login sessions).
+- **Current Status:** Pending developer implementation/merge into the repository (verified absent from the current codebase during Phase 10 audit).
+
+---
+
+## 4. What Makes SplitMate Interesting
+
+1. **Framework-Free Modular OOP Architecture:** Built cleanly on vanilla PHP 8+ without Laravel or Symfony, featuring a custom PSR-4 autoloader, base-path-aware regex router supporting both XAMPP `htdocs` subpaths and Apache VirtualHosts, middleware pipeline, and clean Controller -> Service -> Model separation.
+2. **Exact Integer-Cent Financial Math:** Every calculation converts validated decimal amounts (`DECIMAL(10,2)`) into integer cents (`App\Helpers\Money`), eliminating binary floating-point rounding drift and guaranteeing `array_sum($shares) === $totalCents` and group zero-sum invariants.
+3. **Single-Source-of-Truth Ledger:** Rather than updating fragile cached `balance` columns across multiple tables, balances are computed directly from immutable expense, split, and confirmed settlement records.
+4. **Concurrency-Safe Settlement Validation:** Settlement writes lock the group row and recompute pairwise debt inside an ACID transaction (`FOR UPDATE` on MySQL) while pairing forms with single-use session submission tokens, preventing race-condition overpayments and double clicks.
+5. **Defense-in-Depth CSV & Web Security:** Incorporates formula-injection sanitization on exported text cells, wildcard escaping in search filters, `Y-m-d` query filter sanitization for MySQL strict mode, `no-store` caching headers on private pages, and redacted diagnostic logging.
+
+---
+
+## 5. System Architecture Overview
+
+SplitMate follows a layered MVC + Service architecture:
+
+- **Entry & Core (`public/index.php`, `app/Core/`):** Front controller loads `.env`, initializes timezone/error handling/session, runs global `CsrfMiddleware`, and dispatches `routes/web.php` and `routes/api.php` via `Router`.
+- **Middleware (`app/Middleware/`):** `CsrfMiddleware`, `AuthMiddleware`, `GuestMiddleware`.
+- **Controllers (`app/Controllers/`):** Thin HTTP adapters (`AuthController`, `ProfileController`, `DashboardController`, `GroupController`, `ExpenseController`, `SettlementController`, `ExportController`, `HomeController`).
+- **Services (`app/Services/`):** Domain rules, transactions, and server-side authorization (`AuthService`, `GroupService`, `ExpenseService`, `SplitService`, `BalanceService`, `SettlementService`, `DashboardService`, `ExportService`).
+- **Models (`app/Models/`):** Prepared-statement PDO repositories (`User`, `Group`, `GroupMember`, `Expense`, `ExpenseSplit`, `Settlement`).
+- **Views & Assets (`views/`, `public/assets/`):** Escaped PHP templates with Tailwind CSS utility styling, Chart.js 4.4.7, and vanilla Fetch JS modules (`app.js`, `auth.js`, `groups.js`, `expenses.js`, `settlements.js`, `dashboard.js`).
+
+---
+
+## 6. Database Entities (Implemented Schema)
+
+| Table | Responsibility |
 |---|---|
-| PDO with prepared statements | Prevents SQL injection universally |
-| `password_hash()` / `password_verify()` | Industry-standard bcrypt hashing |
-| Integer-cent arithmetic for splitting | Avoids floating-point rounding errors |
-| CSRF tokens per session | Prevents cross-site request forgery |
-| Server-side authorization checks | UI can be bypassed; server is the authority |
-| Database transactions for financial ops | Ensures expense+shares and settlement+balance updates are atomic |
-| Tailwind CSS via CDN | No build tooling required; keeps project simple |
-| Fetch API (not jQuery) | Native browser API; no extra dependencies |
+| `users` | Registered user accounts, unique lowercase emails, and `password_hash` credentials |
+| `groups` | Shared expense groups, creator reference, and fixed 3-letter `currency_code` |
+| `group_members` | Active/inactive memberships (`role`: `admin`/`member`, `status`: `active`/`inactive`) preserving historical attribution |
+| `expenses` | Group expense header records (`amount > 0`, `paid_by`, `expense_date`, `created_by`) |
+| `expense_splits` | Per-participant equal split rows (`expense_splits.amount > 0`, unique `(expense_id, user_id)`) |
+| `settlements` | Inter-member debt repayments (`paid_by != paid_to`, `status`: `confirmed`/`pending`) |
 
 ---
 
-## 7. Core Workflow
-
-```
-Register → Login → Create Group → Add Members → Add Expenses
-                                                      │
-                                        ┌─────────────▼─────────────┐
-                                        │  Equal Split Calculation   │
-                                        │  (integer-cent precision)  │
-                                        └─────────────┬─────────────┘
-                                                      │
-                                        ┌─────────────▼─────────────┐
-                                        │   View Net Balances        │
-                                        │   (who owes whom)          │
-                                        └─────────────┬─────────────┘
-                                                      │
-                                        ┌─────────────▼─────────────┐
-                                        │   Record Settlements       │
-                                        │   (validated, atomic)      │
-                                        └─────────────┬─────────────┘
-                                                      │
-                                        ┌─────────────▼─────────────┐
-                                        │   Updated Balances         │
-                                        │   Dashboard & Charts       │
-                                        └───────────────────────────┘
-```
-
----
-
-## 8. User Roles
-
-| Role | Scope | Key Permissions |
-|---|---|---|
-| **Guest** | System | View landing page, register, log in |
-| **Registered User** | System | Create groups, view own dashboard, manage profile |
-| **Group Admin** | Per-group | Manage members, edit/delete group, all member permissions |
-| **Group Member** | Per-group | View expenses, add expenses, view balances, record settlements |
-
----
-
-## 9. Development Phases
-
-| Phase | Title | Key Deliverables |
-|---|---|---|
-| 1 | Requirements and Planning | REQUIREMENTS.md, PROPOSAL.md |
-| 2 | Database and ERD | ERD diagram, SQL schema, sample data |
-| 3 | UI/UX Design | Responsive layouts, Tailwind component patterns |
-| 4 | Project Foundation | Folder structure, config, DB class, router |
-| 5 | Authentication | Signup, login, logout, sessions, profile, CSRF |
-| 6 | Groups and Members | Group CRUD, member management, permissions |
-| 7 | Expenses and Splitting | Expense creation, equal splitting, share storage |
-| 8 | Balances and Settlements | Balance calculation, settlement recording |
-| 9 | Advanced Features | Dashboard, Chart.js, CSV export |
-| 10 | Testing and Security | Functional tests, permission tests, mobile QA |
-| 11 | Documentation and GitHub | Final docs, code walkthrough, polished README |
-
----
-
-## 10. Security Measures
-
-| Measure | Implementation |
-|---|---|
-| SQL Injection Prevention | PDO prepared statements for every query |
-| XSS Prevention | `htmlspecialchars()` on all user-generated output |
-| CSRF Protection | Per-session tokens validated on all POST/PUT/DELETE requests |
-| Password Security | `password_hash()` with bcrypt; `password_verify()` for login |
-| Session Security | `httponly`, `samesite=Strict` flags; `session_regenerate_id()` on login |
-| Authorization | Server-side group membership and role checks on every protected endpoint |
-| Error Handling | Generic user-facing messages; detailed server-side logging |
-| Input Validation | Dual-layer: JavaScript (UX) + PHP (enforcement) |
-
----
-
-## 11. Deliverables
-
-| Deliverable | Description |
-|---|---|
-| Working application | Fully functional SplitMate deployed on XAMPP |
-| Source code on GitHub | 30+ meaningful commits with conventional commit messages |
-| README.md | Project overview, setup instructions, and screenshots |
-| AI_LOG.md | Log of AI-assisted features with prompts, outputs, and modifications |
-| docs/PROPOSAL.md | This document |
-| docs/REQUIREMENTS.md | Detailed requirements specification |
-| docs/TECHNICAL_DOCUMENTATION.md | Architecture, database design, and API documentation |
-| docs/USER_GUIDE.md | End-user guide with screenshots |
-| docs/CODE_WALKTHROUGH.md | Key code explanations for the examiner |
-
----
-
-## 12. Constraints and Assumptions
+## 7. Constraints, Assumptions & Project Success Criteria
 
 ### Constraints
-- The project must run on XAMPP (Apache + MySQL + PHP) without additional server software.
-- No external PHP frameworks (e.g., Laravel, Symfony) are permitted.
-- No JavaScript frameworks (e.g., React, Vue) are permitted.
-- The developer must implement at least one feature independently without AI assistance.
+- Runs on XAMPP (Apache + MySQL + PHP 8+) without external backend or frontend frameworks.
+- Developer implements at least one feature (User-Specific Dark Mode) independently without AI code generation.
 
 ### Assumptions
-- Users have access to a modern web browser (Chrome, Firefox, Safari, or Edge).
-- All expenses are in a single currency.
-- Group sizes are small (2–15 members).
-- The application runs in a local development environment (not deployed to production hosting).
+- Single display currency per group; typical group size of 2–15 active members.
+- Users access the application via modern desktop or mobile browsers with JavaScript enabled for interactive charts and Fetch actions (standard HTML form submissions work cleanly across core flows).
 
----
-
-## 13. Success Criteria
-
-The project is successful when:
-
-1. ✅ A user can register, log in, and log out securely.
-2. ✅ A user can create a group and add registered users as members.
-3. ✅ A group member can record an expense and the system splits it equally.
-4. ✅ The system correctly calculates net balances including rounding remainder distribution.
-5. ✅ A member can record a settlement and the balance updates correctly.
-6. ✅ All authorization rules are enforced on the server (not just in the UI).
-7. ✅ The application is responsive on mobile and desktop.
-8. ✅ At least 30 meaningful commits are present on GitHub.
-9. ✅ Documentation is complete and accurate.
-10. ✅ At least one feature was implemented independently by the developer.
+### Success Status Summary
+- ✅ Authentication, profile editing, and password updates implemented and tested (`tests/AuthTest.php`: 12/12).
+- ✅ Group management, role permissions, and history preservation implemented and tested (`tests/GroupTest.php`: 10/10).
+- ✅ Equal expense splitting, edit/delete authorization, and filters implemented and tested (`tests/ExpenseTest.php`: 10/10).
+- ✅ Dynamic zero-sum balances and concurrency-safe settlements implemented and tested (`tests/BalanceAndSettlementTest.php`: 10/10).
+- ✅ Dashboard statistics, Fetch API loading, and Chart.js charts implemented and tested (`tests/DashboardTest.php`: 6/6).
+- ✅ CSV export with formula-injection protection implemented and tested (`tests/ExportTest.php`: 6/6).
+- ✅ Security audit & hardening completed (`tests/SecurityAuditTest.php`: 6/6; 60/60 automated tests total).
+- ⏳ **Pending Developer Completion:** Independent Dark Mode implementation, live `.env` + MySQL/Apache runtime QA, real application screenshots, and reaching 30+ meaningful commits on GitHub.
