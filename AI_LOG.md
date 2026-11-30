@@ -75,3 +75,13 @@ This document records major AI-assisted work across the SplitMate project, inclu
 - **AI Output Summary:** Created float-free `Money` helper, deterministic `SplitService`, `Expense` and `ExpenseSplit` PDO models (with batch split loading and escaped search filters), transactional `ExpenseService` enforcing membership and edit/delete authorization, `ExpenseController` + `/api/groups/{id}/expenses` endpoint, live integer-cent split preview and Fetch submit/delete in `expenses.js`, and 10 automated tests in `tests/ExpenseTest.php` including SQLite trigger rollback tests.
 - **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
 - **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 8. Phase 8 — Balance Calculations & Settlements
+- **Date:** 2026-11-30
+- **Feature / Artifact:** `app/Models/Settlement.php`, `app/Services/BalanceService.php`, `app/Services/SettlementService.php`, `app/Controllers/SettlementController.php`, `app/Controllers/GroupController.php`, `views/settlements/index.php`, `views/groups/show.php`, `public/assets/js/settlements.js`, `tests/BalanceAndSettlementTest.php`
+- **Prompt Summary:** Implement a dedicated `BalanceService` computing float-free member net balances and pairwise debts from expenses, `expense_splits`, and confirmed settlements, plus transactional settlement recording with server-side debt validation, concurrency locks (`FOR UPDATE`), single-use duplicate-submission prevention, settlement history views, Fetch API modal, and comprehensive automated tests.
+- **AI Output Summary:** Built `BalanceService` (integer-cent member net balances with zero-sum assertion and pairwise obligations), `Settlement` model, `SettlementService` (group lock + `FOR UPDATE` debt re-verification + single-use submission token), `SettlementController` (`/settlements`, `/groups/{id}/settlements`, `/api/groups/{id}/balances`), settlement modal + Fetch JS in `settlements.js`, global history view, and 10 automated tests in `tests/BalanceAndSettlementTest.php`.
+- **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
+- **Reason:** *[Developer: state reasons for modifications]*

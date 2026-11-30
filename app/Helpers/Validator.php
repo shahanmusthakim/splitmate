@@ -12,6 +12,45 @@ use DateTimeImmutable;
 final class Validator
 {
     /**
+     * Validate settlement input (REQUIREMENTS §8.5).
+     *
+     * @param array<string, mixed> $input
+     * @return array{errors: array<string, string>, paid_to: ?int, amount_cents: ?int, settlement_date: string}
+     */
+    public static function validateSettlement(array $input): array
+    {
+        $errors = [];
+
+        $paidToRaw = (string) ($input['paid_to'] ?? '');
+        $paidTo = ctype_digit($paidToRaw) && (int) $paidToRaw > 0 ? (int) $paidToRaw : null;
+        if ($paidTo === null) {
+            $errors['paid_to'] = 'Please select the member you are paying.';
+        }
+
+        $amountRaw = $input['amount'] ?? '';
+        $amountCents = Money::parsePositiveCents(is_string($amountRaw) || is_int($amountRaw) ? $amountRaw : '');
+        if ($amountCents === null) {
+            $errors['amount'] = 'Enter a valid amount greater than 0.00 (max 2 decimal places).';
+        }
+
+        $settlementDate = trim((string) ($input['settlement_date'] ?? ''));
+        if ($settlementDate === '') {
+            $errors['settlement_date'] = 'Settlement date is required.';
+        } else {
+            $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $settlementDate);
+            if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $settlementDate) {
+                $errors['settlement_date'] = 'Please enter a valid date (YYYY-MM-DD).';
+            }
+        }
+
+        return [
+            'errors'          => $errors,
+            'paid_to'         => $paidTo,
+            'amount_cents'    => $amountCents,
+            'settlement_date' => $settlementDate,
+        ];
+    }
+    /**
      * Validate expense creation/update input (REQUIREMENTS §8.4).
      *
      * @param array<string, mixed> $input

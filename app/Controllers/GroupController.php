@@ -9,8 +9,10 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Session;
 use App\Core\View;
+use App\Services\BalanceService;
 use App\Services\ExpenseService;
 use App\Services\GroupService;
+use App\Services\SettlementService;
 
 /**
  * Group pages and membership actions.
@@ -20,15 +22,23 @@ use App\Services\GroupService;
  */
 final class GroupController extends BaseController
 {
-    private const SCRIPTS = ['js/groups.js', 'js/expenses.js'];
+    private const SCRIPTS = ['js/groups.js', 'js/expenses.js', 'js/settlements.js'];
 
     private GroupService $groups;
     private ExpenseService $expenses;
+    private BalanceService $balances;
+    private SettlementService $settlements;
 
-    public function __construct(?GroupService $groups = null, ?ExpenseService $expenses = null)
-    {
+    public function __construct(
+        ?GroupService $groups = null,
+        ?ExpenseService $expenses = null,
+        ?BalanceService $balances = null,
+        ?SettlementService $settlements = null
+    ) {
         $this->groups = $groups ?? new GroupService();
         $this->expenses = $expenses ?? new ExpenseService(null, null, null, $this->groups);
+        $this->balances = $balances ?? new BalanceService(null, $this->groups);
+        $this->settlements = $settlements ?? new SettlementService(null, null, null, $this->groups, $this->balances);
     }
 
     public function index(Request $request): void
@@ -72,18 +82,24 @@ final class GroupController extends BaseController
         ];
         $page = ctype_digit((string) $request->query('page', '1')) ? (int) $request->query('page', '1') : 1;
         $expensesPage = $this->expenses->listForGroup($groupId, $this->userId(), $filters, $page, 8);
+        $balancesSummary = $this->balances->groupSummary($groupId, $this->userId());
+        $groupSettlements = $this->settlements->listForGroup($groupId, $this->userId());
+        $settlementToken = Session::issueSubmissionToken(SettlementService::TOKEN_SCOPE);
 
         View::render('groups/show', [
-            'title'         => $details['group']['name'],
-            'group'         => $details['group'],
-            'members'       => $details['members'],
-            'isAdmin'       => $details['membership']['role'] === 'admin',
-            'currentUserId' => $this->userId(),
-            'expensesData'  => $expensesPage,
-            'filters'       => $filters,
-            'errors'        => Session::pullErrors(),
-            'old'           => Session::pullOldInput(),
-            'scripts'       => self::SCRIPTS,
+            'title'            => $details['group']['name'],
+            'group'            => $details['group'],
+            'members'          => $details['members'],
+            'isAdmin'          => $details['membership']['role'] === 'admin',
+            'currentUserId'    => $this->userId(),
+            'expensesData'     => $expensesPage,
+            'filters'          => $filters,
+            'balancesSummary'  => $balancesSummary,
+            'groupSettlements' => $groupSettlements,
+            'settlementToken'  => $settlementToken,
+            'errors'           => Session::pullErrors(),
+            'old'              => Session::pullOldInput(),
+            'scripts'          => self::SCRIPTS,
         ]);
     }
 

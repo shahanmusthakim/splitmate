@@ -58,6 +58,21 @@ final class Group
         return $row !== false ? $row : null;
     }
 
+    /**
+     * Acquire a row lock on the group inside an active MySQL transaction.
+     * Serializes concurrent settlement attempts within the same group.
+     */
+    public function lockRow(int $id): void
+    {
+        if ($this->db()->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+            return;
+        }
+
+        $stmt = $this->db()->prepare('SELECT id FROM `groups` WHERE id = :id FOR UPDATE');
+        $stmt->execute(['id' => $id]);
+        $stmt->fetch();
+    }
+
     public function update(int $id, string $name, ?string $description): void
     {
         $stmt = $this->db()->prepare(

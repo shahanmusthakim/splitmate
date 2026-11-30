@@ -10,6 +10,9 @@ use App\Helpers\Money;
 /** @var int $currentUserId */
 /** @var array<string, mixed> $expensesData */
 /** @var array{q?: string, paid_by?: ?int, date_from?: string, date_to?: string} $filters */
+/** @var array<string, mixed> $balancesSummary */
+/** @var array<int, array<string, mixed>> $groupSettlements */
+/** @var string $settlementToken */
 /** @var array<string, string> $errors */
 /** @var array<string, string> $old */
 $groupId = (int) $group['id'];
@@ -22,6 +25,10 @@ $totalCents = (int) ($expensesData['total_cents'] ?? 0);
 $currentPage = (int) ($expensesData['page'] ?? 1);
 $totalPages = (int) ($expensesData['total_pages'] ?? 1);
 $hasFilters = ($filters['q'] ?? '') !== '' || !empty($filters['paid_by']) || ($filters['date_from'] ?? '') !== '' || ($filters['date_to'] ?? '') !== '';
+$userOwes = $balancesSummary['user_owes'] ?? [];
+$pairwiseDebts = $balancesSummary['pairwise_debts'] ?? [];
+$memberBalances = $balancesSummary['members'] ?? [];
+$myNetCents = (int) ($balancesSummary['current_user_net_cents'] ?? 0);
 
 $pageUrl = static function (int $targetPage) use ($groupUrl, $filters): string {
     $params = array_filter([
@@ -69,6 +76,13 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
             </div>
 
             <div class="flex flex-wrap gap-2">
+                <?php if ($userOwes !== []): ?>
+                    <button type="button"
+                            data-open-settle
+                            class="inline-flex h-10 items-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 text-sm font-medium text-indigo-700 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        Settle up
+                    </button>
+                <?php endif; ?>
                 <a href="<?= Html::e(Url::to($groupUrl . '/expenses/create')) ?>"
                    class="inline-flex h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
                     + Add expense
@@ -92,8 +106,9 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
     </div>
 
     <div class="grid gap-6 lg:grid-cols-3">
-        <!-- Expenses -->
-        <div class="lg:col-span-2 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
+        <!-- Left column: Expenses & Group Settlements -->
+        <div class="lg:col-span-2 space-y-6">
+        <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="text-lg font-semibold text-slate-900">Expenses</h2>
@@ -255,8 +270,136 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
             <?php endif; ?>
         </div>
 
+        <!-- Group Settlement History -->
+        <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-semibold text-slate-900">Settlements</h2>
+                <a href="<?= Html::e(Url::to('/settlements?group_id=' . $groupId)) ?>" class="text-xs font-medium text-indigo-600 hover:underline">
+                    View all
+                </a>
+            </div>
+
+            <?php if ($groupSettlements === []): ?>
+                <p class="text-sm text-slate-500">No settlements recorded in this group yet.</p>
+            <?php else: ?>
+                <ul class="divide-y divide-slate-200">
+                    <?php foreach ($groupSettlements as $s): ?>
+                        <?php
+                        $sCents = Money::fromDecimalString((string) $s['amount']);
+                        $fromName = (int) $s['paid_by'] === $currentUserId ? 'You' : (string) $s['paid_by_name'];
+                        $toName = (int) $s['paid_to'] === $currentUserId ? 'you' : (string) $s['paid_to_name'];
+                        ?>
+                        <li class="flex items-center justify-between gap-3 py-3 text-sm">
+                            <div class="min-w-0">
+                                <p class="font-medium text-slate-900">
+                                    <?= Html::e($fromName) ?> paid <?= Html::e($toName) ?>
+                                </p>
+                                <p class="text-xs text-slate-500">
+                                    <?= Html::e(Html::date((string) $s['settlement_date'])) ?>
+                                    &middot;
+                                    <span class="<?= $s['status'] === 'confirmed' ? 'text-emerald-700' : 'text-amber-700' ?>">
+                                        <?= $s['status'] === 'confirmed' ? 'Confirmed' : 'Pending' ?>
+                                    </span>
+                                </p>
+                            </div>
+                            <span class="shrink-0 font-semibold tabular-nums text-slate-900">
+                                <?= Html::e(Money::format($sCents, $currency)) ?>
+                            </span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </div>
+        </div>
+
+        <!-- Right Sidebar: Balances + Members -->
+        <aside class="space-y-6">
+        <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4" aria-labelledby="balances-heading">
+            <div class="flex items-center justify-between">
+                <h2 id="balances-heading" class="text-lg font-semibold text-slate-900">Balances</h2>
+                <?php if ($myNetCents > 0): ?>
+                    <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 tabular-nums">
+                        Owed <?= Html::e(Money::format($myNetCents, $currency)) ?>
+                    </span>
+                <?php elseif ($myNetCents < 0): ?>
+                    <span class="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700 tabular-nums">
+                        You owe <?= Html::e(Money::format(abs($myNetCents), $currency)) ?>
+                    </span>
+                <?php else: ?>
+                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                        Settled up
+                    </span>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($pairwiseDebts === []): ?>
+                <p class="text-sm text-slate-500">Everyone in this group is settled up.</p>
+            <?php else: ?>
+                <ul class="divide-y divide-slate-200">
+                    <?php foreach ($pairwiseDebts as $debt): ?>
+                        <?php
+                        $iOwe = (int) $debt['from_user_id'] === $currentUserId;
+                        $owedToMe = (int) $debt['to_user_id'] === $currentUserId;
+                        $debtAmount = Money::format((int) $debt['amount_cents'], $currency);
+                        $canSettle = $iOwe && !empty(array_filter(
+                            $members,
+                            static fn (array $m): bool => (int) $m['user_id'] === (int) $debt['to_user_id']
+                        ));
+                        ?>
+                        <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
+                            <div class="min-w-0">
+                                <?php if ($iOwe): ?>
+                                    <p class="text-slate-900">
+                                        You owe <span class="font-medium"><?= Html::e($debt['to_name']) ?></span>
+                                    </p>
+                                    <p class="text-xs font-semibold tabular-nums text-rose-700"><?= Html::e($debtAmount) ?></p>
+                                <?php elseif ($owedToMe): ?>
+                                    <p class="text-slate-900">
+                                        <span class="font-medium"><?= Html::e($debt['from_name']) ?></span> owes you
+                                    </p>
+                                    <p class="text-xs font-semibold tabular-nums text-emerald-700"><?= Html::e($debtAmount) ?></p>
+                                <?php else: ?>
+                                    <p class="text-slate-700">
+                                        <?= Html::e($debt['from_name']) ?> owes <?= Html::e($debt['to_name']) ?>
+                                    </p>
+                                    <p class="text-xs font-medium tabular-nums text-slate-600"><?= Html::e($debtAmount) ?></p>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($canSettle): ?>
+                                <button type="button"
+                                        data-open-settle
+                                        data-settle-to="<?= (int) $debt['to_user_id'] ?>"
+                                        class="inline-flex h-8 shrink-0 items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
+                                    Settle
+                                </button>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+
+            <details class="border-t border-slate-200 pt-3">
+                <summary class="cursor-pointer text-xs font-medium text-slate-600 hover:text-slate-900">
+                    Member net balances
+                </summary>
+                <ul class="mt-2.5 divide-y divide-slate-100 text-xs">
+                    <?php foreach ($memberBalances as $mb): ?>
+                        <?php $net = (int) $mb['net_cents']; ?>
+                        <li class="flex items-center justify-between py-1.5">
+                            <span class="truncate pr-2 text-slate-700">
+                                <?= Html::e($mb['full_name']) ?><?= empty($mb['active']) ? ' (former)' : '' ?>
+                            </span>
+                            <span class="shrink-0 font-semibold tabular-nums <?= $net > 0 ? 'text-emerald-700' : ($net < 0 ? 'text-rose-700' : 'text-slate-500') ?>">
+                                <?= $net > 0 ? '+' : '' ?><?= Html::e(Money::format($net, $currency)) ?>
+                            </span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </details>
+        </section>
+
         <!-- Members -->
-        <aside class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4" aria-labelledby="members-heading">
+        <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4" aria-labelledby="members-heading">
             <h2 id="members-heading" class="text-lg font-semibold text-slate-900">Members</h2>
 
             <?php if ($isAdmin): ?>
@@ -353,6 +496,105 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                     </li>
                 </template>
             <?php endif; ?>
+        </div>
         </aside>
     </div>
 </section>
+
+<?php if ($userOwes !== []): ?>
+<!-- Record Settlement Modal -->
+<div id="settle-modal"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="settle-modal-title"
+     class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 p-0 sm:p-4">
+    <div class="w-full sm:max-w-md rounded-t-2xl sm:rounded-xl bg-white p-6 shadow-lg space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <h2 id="settle-modal-title" class="text-lg font-semibold text-slate-900">Record settlement</h2>
+            <button type="button" data-close-settle aria-label="Close modal"
+                    class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form method="POST"
+              action="<?= Html::e(Url::to($groupUrl . '/settlements')) ?>"
+              data-settlement-form
+              data-currency="<?= Html::e($currency) ?>"
+              novalidate
+              class="space-y-4">
+            <?= Html::csrfField() ?>
+            <input type="hidden" name="submission_token" value="<?= Html::e($settlementToken) ?>">
+
+            <div data-settle-alert role="alert" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"></div>
+
+            <div>
+                <label for="settle_paid_to" class="block text-sm font-medium text-slate-700">
+                    Pay to <span class="text-rose-600" aria-hidden="true">*</span>
+                </label>
+                <select id="settle_paid_to" name="paid_to" required
+                        aria-describedby="settle_paid_to_error"
+                        class="mt-1.5 block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <?php foreach ($userOwes as $debt): ?>
+                        <?php $cents = (int) $debt['amount_cents']; ?>
+                        <option value="<?= (int) $debt['to_user_id'] ?>"
+                                data-max-cents="<?= $cents ?>"
+                                data-name="<?= Html::e($debt['to_name']) ?>">
+                            <?= Html::e($debt['to_name']) ?> (you owe <?= Html::e(Money::format($cents, $currency)) ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <p id="settle_paid_to_error" class="mt-1 hidden text-xs text-rose-700"></p>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="settle_amount" class="block text-sm font-medium text-slate-700">
+                        Amount (<?= Html::e($currency) ?>) <span class="text-rose-600" aria-hidden="true">*</span>
+                    </label>
+                    <input type="text"
+                           id="settle_amount"
+                           name="amount"
+                           required
+                           inputmode="decimal"
+                           autocomplete="off"
+                           aria-describedby="settle_amount_help settle_amount_error"
+                           class="mt-1.5 block h-10 w-full rounded-lg border border-slate-300 px-3 text-right text-sm font-medium tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <p id="settle_amount_help" class="mt-1 text-xs text-slate-500">Max --</p>
+                    <p id="settle_amount_error" class="mt-1 hidden text-xs text-rose-700"></p>
+                </div>
+
+                <div>
+                    <label for="settle_date" class="block text-sm font-medium text-slate-700">
+                        Date <span class="text-rose-600" aria-hidden="true">*</span>
+                    </label>
+                    <input type="date"
+                           id="settle_date"
+                           name="settlement_date"
+                           required
+                           value="<?= Html::e(date('Y-m-d')) ?>"
+                           aria-describedby="settle_date_error"
+                           class="mt-1.5 block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <p id="settle_date_error" class="mt-1 hidden text-xs text-rose-700"></p>
+                </div>
+            </div>
+
+            <p data-settle-preview class="rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600"></p>
+
+            <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+                <button type="button" data-close-settle
+                        class="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                    Cancel
+                </button>
+                <button type="submit" data-settle-submit
+                        class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
+                    <span data-settle-spinner class="hidden h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true"></span>
+                    <span data-settle-label>Record settlement</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>

@@ -51,6 +51,10 @@ $authUser = Auth::user();
                        class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
                         Groups
                     </a>
+                    <a href="<?= Html::e(Url::to('/settlements')) ?>"
+                       class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                        Settlements
+                    </a>
                     <a href="<?= Html::e(Url::to('/profile')) ?>"
                        class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
                         <?= Html::e($authUser['full_name']) ?>

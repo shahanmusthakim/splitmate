@@ -7,6 +7,7 @@ use App\Controllers\ExpenseController;
 use App\Controllers\GroupController;
 use App\Controllers\HomeController;
 use App\Controllers\ProfileController;
+use App\Controllers\SettlementController;
 use App\Core\Router;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\GuestMiddleware;
@@ -50,4 +51,8 @@ return static function (Router $router): void {
     $router->get('/groups/{id}/expenses/{expenseId}/edit', [ExpenseController::class, 'edit'], $auth);
     $router->post('/groups/{id}/expenses/{expenseId}', [ExpenseController::class, 'update'], $auth);
     $router->post('/groups/{id}/expenses/{expenseId}/delete', [ExpenseController::class, 'destroy'], $auth);
+
+    // Settlements (authenticated; group membership & debt limits enforced in SettlementService)
+    $router->get('/settlements', [SettlementController::class, 'index'], $auth);
+    $router->post('/groups/{id}/settlements', [SettlementController::class, 'store'], $auth);
 };

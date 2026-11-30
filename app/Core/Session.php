@@ -18,6 +18,7 @@ final class Session
     private const FLASH_KEY = '_flash';
     private const OLD_INPUT_KEY = '_old';
     private const ERRORS_KEY = '_errors';
+    private const SUBMISSION_TOKENS_KEY = '_submission_tokens';
 
     /** @param array{name: string, samesite: string} $config */
     public static function start(array $config, bool $secure): void
@@ -153,5 +154,35 @@ final class Session
         unset($_SESSION[self::ERRORS_KEY]);
 
         return is_array($errors) ? $errors : [];
+    }
+
+    /** Generate and store a single-use token to prevent duplicate payment submissions. */
+    public static function issueSubmissionToken(string $scope): string
+    {
+        $token = bin2hex(random_bytes(16));
+        $bucket = $_SESSION[self::SUBMISSION_TOKENS_KEY][$scope] ?? [];
+        if (!is_array($bucket)) {
+            $bucket = [];
+        }
+        $bucket[$token] = true;
+        // Bound stored tokens per scope so the session never grows unbounded.
+        if (count($bucket) > 20) {
+            $bucket = array_slice($bucket, -20, null, true);
+        }
+        $_SESSION[self::SUBMISSION_TOKENS_KEY][$scope] = $bucket;
+
+        return $token;
+    }
+
+    /** Check whether a submission token is currently active without consuming it. */
+    public static function hasSubmissionToken(string $scope, string $token): bool
+    {
+        return !empty($_SESSION[self::SUBMISSION_TOKENS_KEY][$scope][$token]);
+    }
+
+    /** Consume a single-use submission token after successful commit. */
+    public static function consumeSubmissionToken(string $scope, string $token): void
+    {
+        unset($_SESSION[self::SUBMISSION_TOKENS_KEY][$scope][$token]);
     }
 }
