@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
 use App\Controllers\ExpenseController;
+use App\Controllers\ExportController;
 use App\Controllers\GroupController;
 use App\Controllers\HomeController;
 use App\Controllers\ProfileController;
@@ -57,4 +58,7 @@ return static function (Router $router): void {
     // Settlements (authenticated; group membership & debt limits enforced in SettlementService)
     $router->get('/settlements', [SettlementController::class, 'index'], $auth);
     $router->post('/groups/{id}/settlements', [SettlementController::class, 'store'], $auth);
+
+    // CSV Export (authenticated; active group membership enforced in ExportService)
+    $router->get('/groups/{id}/export', [ExportController::class, 'groupCsv'], $auth);
 };

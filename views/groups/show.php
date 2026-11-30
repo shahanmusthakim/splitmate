@@ -87,6 +87,10 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                    class="inline-flex h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
                     + Add expense
                 </a>
+                <a href="<?= Html::e(Url::to($groupUrl . '/export')) ?>"
+                   class="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                    Export CSV
+                </a>
                 <?php if ($isAdmin): ?>
                     <a href="<?= Html::e(Url::to($groupUrl . '/edit')) ?>"
                        class="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">

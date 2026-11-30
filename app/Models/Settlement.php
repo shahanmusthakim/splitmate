@@ -127,4 +127,26 @@ final class Settlement
 
         return $stmt->fetchAll();
     }
+
+    /**
+     * Load all settlements for a group (newest first) for CSV export.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function allForGroup(int $groupId): array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT s.amount, s.settlement_date, s.status,
+                    sender.full_name AS paid_by_name,
+                    receiver.full_name AS paid_to_name
+             FROM settlements s
+             INNER JOIN users sender ON sender.id = s.paid_by
+             INNER JOIN users receiver ON receiver.id = s.paid_to
+             WHERE s.group_id = :group_id
+             ORDER BY s.settlement_date DESC, s.id DESC'
+        );
+        $stmt->execute(['group_id' => $groupId]);
+
+        return $stmt->fetchAll();
+    }
 }

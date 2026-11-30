@@ -95,3 +95,13 @@ This document records major AI-assisted work across the SplitMate project, inclu
 - **AI Output Summary:** Built `DashboardService` with constant-count prepared SQL queries scoped strictly to active group memberships and exact integer-cent math matching `BalanceService`, `DashboardController` (`/dashboard`, `/api/dashboard`), responsive Chart.js dashboard view with skeleton loading, empty states, retry error state, and 6/12-month toggle in `dashboard.js`, updated login/guest redirects to `/dashboard`, and added 6 automated tests in `tests/DashboardTest.php`.
 - **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
 - **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 9B. Phase 9B — CSV Export
+- **Date:** 2026-11-30
+- **Feature / Artifact:** `app/Helpers/Csv.php`, `app/Models/Expense.php`, `app/Models/Settlement.php`, `app/Services/ExportService.php`, `app/Controllers/ExportController.php`, `routes/web.php`, `views/groups/show.php`, `tests/ExportTest.php`
+- **Prompt Summary:** Allow authorized group members to export group expense and settlement history as a spreadsheet-ready CSV with server-side group ID and membership validation, proper CSV headers, special-character quoting, CSV formula-injection protection, safe group-name/date filename, no private/password/ID exposure, and tests for empty data, special characters, and unauthorized access.
+- **AI Output Summary:** Created RFC 4180 `Csv` helper (UTF-8 BOM, empty-escape quote doubling, formula-trigger prefixing, filename slugging), added unpaginated `allForGroup()` queries in `Expense` and `Settlement`, implemented `ExportService` and `ExportController` (`GET /groups/{id}/export` behind `AuthMiddleware`), added an `Export CSV` button on `groups/show`, and wrote 6 tests in `tests/ExportTest.php`.
+- **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
+- **Reason:** *[Developer: state reasons for modifications]*

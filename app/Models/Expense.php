@@ -179,4 +179,23 @@ final class Expense
             'total_pages' => $totalPages,
         ];
     }
+
+    /**
+     * Load all expenses for a group (unpaginated, newest first) for CSV export.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function allForGroup(int $groupId): array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT e.id, e.description, e.amount, e.expense_date, payer.full_name AS paid_by_name
+             FROM expenses e
+             INNER JOIN users payer ON payer.id = e.paid_by
+             WHERE e.group_id = :group_id
+             ORDER BY e.expense_date DESC, e.id DESC'
+        );
+        $stmt->execute(['group_id' => $groupId]);
+
+        return $stmt->fetchAll();
+    }
 }
