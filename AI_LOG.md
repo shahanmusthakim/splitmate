@@ -85,3 +85,13 @@ This document records major AI-assisted work across the SplitMate project, inclu
 - **AI Output Summary:** Built `BalanceService` (integer-cent member net balances with zero-sum assertion and pairwise obligations), `Settlement` model, `SettlementService` (group lock + `FOR UPDATE` debt re-verification + single-use submission token), `SettlementController` (`/settlements`, `/groups/{id}/settlements`, `/api/groups/{id}/balances`), settlement modal + Fetch JS in `settlements.js`, global history view, and 10 automated tests in `tests/BalanceAndSettlementTest.php`.
 - **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
 - **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 9A. Phase 9A — Dashboard & Analytics
+- **Date:** 2026-11-30
+- **Feature / Artifact:** `app/Services/DashboardService.php`, `app/Controllers/DashboardController.php`, `views/dashboard/index.php`, `public/assets/js/dashboard.js`, `tests/DashboardTest.php`
+- **Prompt Summary:** Implement real-time dashboard statistics (total groups, total expenses paid, outstanding amount owed, amount others owe), recent expenses and settlements, Chart.js monthly expense and group-wise spending charts, Fetch API loading/empty/error states, responsive layout, privacy/membership enforcement, and automated tests without altering existing balance rules.
+- **AI Output Summary:** Built `DashboardService` with constant-count prepared SQL queries scoped strictly to active group memberships and exact integer-cent math matching `BalanceService`, `DashboardController` (`/dashboard`, `/api/dashboard`), responsive Chart.js dashboard view with skeleton loading, empty states, retry error state, and 6/12-month toggle in `dashboard.js`, updated login/guest redirects to `/dashboard`, and added 6 automated tests in `tests/DashboardTest.php`.
+- **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
+- **Reason:** *[Developer: state reasons for modifications]*
