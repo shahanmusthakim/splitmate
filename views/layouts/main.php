@@ -47,6 +47,10 @@ $authUser = Auth::user();
 
             <nav aria-label="Primary" class="flex items-center gap-2 sm:gap-3">
                 <?php if ($authUser !== null): ?>
+                    <a href="<?= Html::e(Url::to('/groups')) ?>"
+                       class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                        Groups
+                    </a>
                     <a href="<?= Html::e(Url::to('/profile')) ?>"
                        class="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
                         <?= Html::e($authUser['full_name']) ?>
@@ -86,5 +90,8 @@ $authUser = Auth::user();
 
     <script src="<?= Html::e(Url::asset('js/app.js')) ?>"></script>
     <script src="<?= Html::e(Url::asset('js/auth.js')) ?>"></script>
+    <?php foreach (($scripts ?? []) as $script): ?>
+        <script src="<?= Html::e(Url::asset($script)) ?>"></script>
+    <?php endforeach; ?>
 </body>
 </html>

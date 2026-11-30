@@ -25,9 +25,13 @@ $isLoggedIn = Auth::check();
 
             <div class="flex flex-wrap items-center gap-3">
                 <?php if ($isLoggedIn): ?>
-                    <a href="<?= Html::e(Url::to('/profile')) ?>"
+                    <a href="<?= Html::e(Url::to('/groups')) ?>"
                        class="inline-flex h-11 items-center justify-center rounded-lg bg-indigo-600 px-5 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
-                        Go to Profile
+                        View Groups
+                    </a>
+                    <a href="<?= Html::e(Url::to('/profile')) ?>"
+                       class="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                        Profile
                     </a>
                 <?php else: ?>
                     <a href="<?= Html::e(Url::to('/signup')) ?>"

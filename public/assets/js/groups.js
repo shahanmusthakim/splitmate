@@ -1,0 +1,153 @@
+/**
+ * Group pages: client-side validation, confirmations, character counters
+ * and adding members with the Fetch API.
+ *
+ * Every rule here is repeated on the server (Validator / GroupService);
+ * this file only improves the experience.
+ */
+(function () {
+    function showFieldError(input, errorEl, message) {
+        if (!errorEl) return;
+        errorEl.textContent = message;
+        errorEl.classList.toggle('hidden', message === '');
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+        input.classList.toggle('border-rose-500', message !== '');
+        input.classList.toggle('border-slate-300', message === '');
+    }
+
+    // Confirmation prompts for destructive actions (leave, remove).
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        const message = form.getAttribute && form.getAttribute('data-confirm');
+        if (message && !window.confirm(message)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    // Live character counters.
+    document.querySelectorAll('[data-char-count]').forEach((field) => {
+        const counter = document.getElementById(field.getAttribute('data-char-count'));
+        const max = parseInt(field.getAttribute('maxlength') || '0', 10);
+        const update = () => { if (counter) counter.textContent = `${field.value.length}/${max}`; };
+        field.addEventListener('input', update);
+        update();
+    });
+
+    // Create / edit group validation (mirrors Validator::validateGroup).
+    document.querySelectorAll('form[data-group-form]').forEach((form) => {
+        const name = form.querySelector('[name="name"]');
+        const description = form.querySelector('[name="description"]');
+
+        const validateName = () => {
+            const value = name.value.trim();
+            let message = '';
+            if (!value) message = 'Group name is required.';
+            else if (value.length < 2 || value.length > 100) message = 'Group name must be between 2 and 100 characters.';
+            showFieldError(name, document.getElementById('name_error'), message);
+            return message === '';
+        };
+
+        const validateDescription = () => {
+            const message = description.value.trim().length > 500 ? 'Description must be 500 characters or fewer.' : '';
+            showFieldError(description, document.getElementById('description_error'), message);
+            return message === '';
+        };
+
+        name.addEventListener('blur', validateName);
+        description.addEventListener('blur', validateDescription);
+
+        form.addEventListener('submit', (event) => {
+            const nameOk = validateName();
+            const descriptionOk = validateDescription();
+            if (!nameOk || !descriptionOk) {
+                event.preventDefault();
+                (nameOk ? description : name).focus();
+            }
+        });
+    });
+
+    // Delete group: enable the button only when the typed name matches.
+    document.querySelectorAll('form[data-delete-group]').forEach((form) => {
+        const expected = form.getAttribute('data-group-name');
+        const input = form.querySelector('[name="confirm_name"]');
+        const button = form.querySelector('button[type="submit"]');
+        const sync = () => { button.disabled = input.value.trim() !== expected; };
+        input.addEventListener('input', sync);
+        sync();
+    });
+
+    // Add member with Fetch; falls back to a normal form post without JS.
+    const addForm = document.querySelector('form[data-add-member]');
+    if (!addForm || !window.SplitMate) return;
+
+    const emailInput = addForm.querySelector('[name="email"]');
+    const errorEl = document.getElementById('member_email_error');
+    const statusEl = addForm.querySelector('[data-add-member-status]');
+    const submitButton = addForm.querySelector('button[type="submit"]');
+    const list = document.querySelector('[data-member-list]');
+    const template = document.getElementById('member-row-template');
+
+    function initials(name) {
+        return name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join('') || '?';
+    }
+
+    function appendMemberRow(member) {
+        if (!template || !list) return;
+        const row = template.content.firstElementChild.cloneNode(true);
+        row.querySelector('[data-field="initials"]').textContent = initials(member.full_name);
+        row.querySelector('[data-field="full_name"]').textContent = member.full_name; // textContent: no HTML injection
+        row.querySelector('[data-field="email"]').textContent = member.email;
+        row.querySelectorAll('form[data-action-template]').forEach((form) => {
+            form.action = form.getAttribute('data-action-template').replace('__USER_ID__', String(member.user_id));
+        });
+        list.appendChild(row);
+
+        const countEl = document.querySelector('[data-member-count]');
+        const labelEl = document.querySelector('[data-member-label]');
+        if (countEl) {
+            const count = parseInt(countEl.textContent, 10) + 1;
+            countEl.textContent = String(count);
+            if (labelEl) labelEl.textContent = count === 1 ? 'member' : 'members';
+        }
+    }
+
+    addForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        statusEl.classList.add('hidden');
+
+        const email = emailInput.value.trim();
+        if (!email) {
+            showFieldError(emailInput, errorEl, 'Email address is required.');
+            emailInput.focus();
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) {
+            showFieldError(emailInput, errorEl, 'Please enter a valid email address.');
+            emailInput.focus();
+            return;
+        }
+        showFieldError(emailInput, errorEl, '');
+
+        submitButton.disabled = true;
+        submitButton.textContent = 'Adding…';
+
+        try {
+            const data = await window.SplitMate.request(addForm.action, {
+                method: 'POST',
+                body: JSON.stringify({ email }),
+            });
+            appendMemberRow(data.member);
+            emailInput.value = '';
+            statusEl.textContent = data.message;
+            statusEl.classList.remove('hidden');
+        } catch (error) {
+            const fieldMessage = error.payload?.error?.fields?.email;
+            showFieldError(emailInput, errorEl, fieldMessage || error.message || 'Could not add the member. Please try again.');
+            emailInput.focus();
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Add';
+        }
+    });
+})();

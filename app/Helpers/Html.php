@@ -28,4 +28,23 @@ final class Html
     {
         return '<meta name="csrf-token" content="' . self::e(Csrf::token()) . '">';
     }
+
+    /** "Alice Johnson" -> "AJ" (used for avatar circles). */
+    public static function initials(string $name): string
+    {
+        $initials = '';
+        foreach (array_slice(preg_split('/\s+/', trim($name)) ?: [], 0, 2) as $part) {
+            $initials .= mb_strtoupper(mb_substr($part, 0, 1, 'UTF-8'), 'UTF-8');
+        }
+
+        return $initials !== '' ? $initials : '?';
+    }
+
+    /** Format a database timestamp/date for display, e.g. "Nov 29, 2026". */
+    public static function date(?string $value): string
+    {
+        $timestamp = $value !== null ? strtotime($value) : false;
+
+        return $timestamp !== false ? date('M j, Y', $timestamp) : '';
+    }
 }

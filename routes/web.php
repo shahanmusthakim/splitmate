@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\AuthController;
+use App\Controllers\GroupController;
 use App\Controllers\HomeController;
 use App\Controllers\ProfileController;
 use App\Core\Router;
@@ -27,4 +28,18 @@ return static function (Router $router): void {
     $router->get('/profile', [ProfileController::class, 'show'], [AuthMiddleware::class]);
     $router->post('/profile', [ProfileController::class, 'update'], [AuthMiddleware::class]);
     $router->post('/profile/password', [ProfileController::class, 'updatePassword'], [AuthMiddleware::class]);
+
+    // Groups (authenticated). "/groups/create" must be registered before "/groups/{id}".
+    $auth = [AuthMiddleware::class];
+    $router->get('/groups', [GroupController::class, 'index'], $auth);
+    $router->get('/groups/create', [GroupController::class, 'create'], $auth);
+    $router->post('/groups', [GroupController::class, 'store'], $auth);
+    $router->get('/groups/{id}', [GroupController::class, 'show'], $auth);
+    $router->get('/groups/{id}/edit', [GroupController::class, 'edit'], $auth);
+    $router->post('/groups/{id}', [GroupController::class, 'update'], $auth);
+    $router->post('/groups/{id}/delete', [GroupController::class, 'destroy'], $auth);
+    $router->post('/groups/{id}/leave', [GroupController::class, 'leave'], $auth);
+    $router->post('/groups/{id}/members', [GroupController::class, 'addMember'], $auth);
+    $router->post('/groups/{id}/members/{userId}/remove', [GroupController::class, 'removeMember'], $auth);
+    $router->post('/groups/{id}/members/{userId}/role', [GroupController::class, 'changeRole'], $auth);
 };
