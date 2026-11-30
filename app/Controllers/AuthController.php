@@ -75,7 +75,7 @@ final class AuthController extends BaseController
         }
 
         Session::flash('success', 'Welcome back!');
-        $this->redirect('/profile');
+        $this->redirect('/dashboard');
     }
 
     public function logout(Request $request): void

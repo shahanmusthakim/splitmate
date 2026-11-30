@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\AuthController;
+use App\Controllers\DashboardController;
 use App\Controllers\ExpenseController;
 use App\Controllers\GroupController;
 use App\Controllers\HomeController;
@@ -27,6 +28,7 @@ return static function (Router $router): void {
 
     // Authenticated routes
     $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
+    $router->get('/dashboard', [DashboardController::class, 'index'], [AuthMiddleware::class]);
     $router->get('/profile', [ProfileController::class, 'show'], [AuthMiddleware::class]);
     $router->post('/profile', [ProfileController::class, 'update'], [AuthMiddleware::class]);
     $router->post('/profile/password', [ProfileController::class, 'updatePassword'], [AuthMiddleware::class]);

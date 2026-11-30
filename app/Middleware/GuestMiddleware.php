@@ -11,7 +11,7 @@ use App\Core\Url;
 
 /**
  * Redirects already-authenticated users away from guest-only pages
- * (such as /login and /signup) to their profile page.
+ * (such as /login and /signup) to their dashboard.
  */
 final class GuestMiddleware implements Middleware
 {
@@ -26,13 +26,13 @@ final class GuestMiddleware implements Middleware
         }
 
         if (!headers_sent()) {
-            header('Location: ' . Url::to('/profile'));
+            header('Location: ' . Url::to('/dashboard'));
         }
 
         if (!defined('SPLITMATE_TESTING')) {
             exit;
         }
 
-        throw new HttpException(302, 'Redirecting to profile.');
+        throw new HttpException(302, 'Redirecting to dashboard.');
     }
 }
