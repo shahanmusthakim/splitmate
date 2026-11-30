@@ -55,3 +55,13 @@ This document records major AI-assisted work across the SplitMate project, inclu
 - **AI Output Summary:** Implemented `User` model, `Validator`, `AuthService`, `Auth` session manager, `AuthMiddleware`/`GuestMiddleware`, `AuthController`, `ProfileController`, accessible Tailwind views, client-side `auth.js` validation with live password rules, and `tests/AuthTest.php` covering 12 test cases.
 - **Developer Modifications:** *[Developer: document any changes you made during review or manual testing]*
 - **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 6. Phase 6 — Group Management & Role Permissions
+- **Date:** 2026-11-30
+- **Feature / Artifact:** `app/Models/Group.php`, `app/Models/GroupMember.php`, `app/Services/GroupService.php`, `app/Controllers/GroupController.php`, `views/groups/*`, `views/partials/group-form.php`, `public/assets/js/groups.js`, `tests/GroupTest.php`
+- **Prompt Summary:** Implement group creation, listing, details, adding registered users by email, removing members with permission checks, updating/deleting groups, leaving groups, admin/member roles, server-side authorization, transactions, CSRF, preservation of historical records on leave/remove, and permission/invalid-access tests.
+- **AI Output Summary:** Built `Group` and `GroupMember` models using PDO prepared statements and soft-deactivation (`status = 'inactive'`), `GroupService` with transactional membership and role checks, `GroupController` supporting both HTML and Fetch JSON responses, responsive Tailwind views, `groups.js` with Fetch add-member + client validation, and 10 automated tests in `tests/GroupTest.php`.
+- **Developer Modifications:** *[Developer: document any edits made during review or manual testing]*
+- **Reason:** *[Developer: state reasons for modifications]*
