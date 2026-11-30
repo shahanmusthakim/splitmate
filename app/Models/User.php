@@ -40,6 +40,21 @@ final class User
         return $row !== false ? $row : null;
     }
 
+    /** @return array<string, mixed>|null Public user fields (excludes password_hash). */
+    public function findByEmail(string $email): ?array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT id, full_name, email, created_at, updated_at
+             FROM users
+             WHERE email = :email
+             LIMIT 1'
+        );
+        $stmt->execute(['email' => strtolower(trim($email))]);
+        $row = $stmt->fetch();
+
+        return $row !== false ? $row : null;
+    }
+
     /** @return array<string, mixed>|null Includes password_hash for authentication checks. */
     public function findByEmailWithPassword(string $email): ?array
     {

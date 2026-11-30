@@ -10,6 +10,32 @@ namespace App\Helpers;
 final class Validator
 {
     /**
+     * Validate group name and description (REQUIREMENTS §8.3).
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, string>
+     */
+    public static function validateGroup(array $input): array
+    {
+        $errors = [];
+
+        $name = trim((string) ($input['name'] ?? ''));
+        $description = trim((string) ($input['description'] ?? ''));
+        $nameLength = mb_strlen($name, 'UTF-8');
+
+        if ($nameLength === 0) {
+            $errors['name'] = 'Group name is required.';
+        } elseif ($nameLength < 2 || $nameLength > 100) {
+            $errors['name'] = 'Group name must be between 2 and 100 characters.';
+        }
+
+        if (mb_strlen($description, 'UTF-8') > 500) {
+            $errors['description'] = 'Description must be 500 characters or fewer.';
+        }
+
+        return $errors;
+    }
+    /**
      * Validate user registration input.
      *
      * @param array<string, mixed> $input
