@@ -4,11 +4,93 @@ declare(strict_types=1);
 
 namespace App\Helpers;
 
+use DateTimeImmutable;
+
 /**
  * Server-side input validation helpers matching docs/REQUIREMENTS.md §8.
  */
 final class Validator
 {
+    /**
+     * Validate expense creation/update input (REQUIREMENTS §8.4).
+     *
+     * @param array<string, mixed> $input
+     * @return array{errors: array<string, string>, amount_cents: ?int, paid_by: ?int, participant_ids: array<int, int>}
+     */
+    public static function validateExpense(array $input): array
+    {
+        $errors = [];
+
+        $description = trim((string) ($input['description'] ?? ''));
+        $descLength = mb_strlen($description, 'UTF-8');
+        if ($descLength === 0) {
+            $errors['description'] = 'Description is required.';
+        } elseif ($descLength < 2 || $descLength > 255) {
+            $errors['description'] = 'Description must be between 2 and 255 characters.';
+        }
+
+        $amountRaw = $input['amount'] ?? '';
+        $amountCents = Money::parsePositiveCents(is_string($amountRaw) || is_int($amountRaw) ? $amountRaw : '');
+        if ($amountCents === null) {
+            $errors['amount'] = 'Enter a valid amount between 0.01 and 999,999.99 (max 2 decimal places).';
+        }
+
+        $expenseDate = trim((string) ($input['expense_date'] ?? ''));
+        if ($expenseDate === '') {
+            $errors['expense_date'] = 'Expense date is required.';
+        } else {
+            $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $expenseDate);
+            if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $expenseDate) {
+                $errors['expense_date'] = 'Please enter a valid date (YYYY-MM-DD).';
+            }
+        }
+
+        $paidByRaw = (string) ($input['paid_by'] ?? '');
+        $paidBy = ctype_digit($paidByRaw) && (int) $paidByRaw > 0 ? (int) $paidByRaw : null;
+        if ($paidBy === null) {
+            $errors['paid_by'] = 'Please select who paid.';
+        }
+
+        $rawParticipants = $input['participants'] ?? [];
+        $participantIds = [];
+        $invalidParticipant = false;
+
+        if (!is_array($rawParticipants)) {
+            $invalidParticipant = true;
+        } else {
+            foreach ($rawParticipants as $pid) {
+                $strPid = is_scalar($pid) ? (string) $pid : '';
+                if (!ctype_digit($strPid) || (int) $strPid < 1) {
+                    $invalidParticipant = true;
+                    break;
+                }
+                $intPid = (int) $strPid;
+                if (!in_array($intPid, $participantIds, true)) {
+                    $participantIds[] = $intPid;
+                }
+            }
+        }
+
+        if ($invalidParticipant) {
+            $errors['participants'] = 'Invalid participant selection.';
+        } elseif ($participantIds === []) {
+            $errors['participants'] = 'Select at least one participant.';
+        } elseif ($amountCents !== null && $amountCents < count($participantIds)) {
+            $errors['amount'] = sprintf(
+                'Amount must be at least %s to split among %d participants.',
+                Money::toDecimal(count($participantIds)),
+                count($participantIds)
+            );
+        }
+
+        return [
+            'errors'          => $errors,
+            'amount_cents'    => $amountCents,
+            'paid_by'         => $paidBy,
+            'participant_ids' => $participantIds,
+        ];
+    }
+
     /**
      * Validate group name and description (REQUIREMENTS §8.3).
      *
