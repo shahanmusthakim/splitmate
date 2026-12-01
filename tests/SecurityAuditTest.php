@@ -16,6 +16,7 @@ App\Core\Autoloader::register(BASE_PATH . '/app');
 
 use App\Core\Csrf;
 use App\Core\Database;
+use App\Core\DbSessionHandler;
 use App\Core\HttpException;
 use App\Core\Logger;
 use App\Core\Request;
@@ -50,6 +51,9 @@ final class SecurityAuditTestRunner
             'testCsrfMiddlewareAcceptsValidHeaderAndRejectsWrongToken',
             'testRouterReturns404And405Appropriately',
             'testLoggerRedactsSensitiveKeys',
+            'testRequestHandlesApiEntrypointAndForwardedHttps',
+            'testDatabaseBuildPdoOptionsConfiguresSslForCloudHosts',
+            'testDbSessionHandlerReadsWritesDestroysAndGarbageCollects',
         ];
 
         foreach ($tests as $test) {
@@ -196,6 +200,88 @@ final class SecurityAuditTestRunner
             array_map('unlink', glob($dir . DIRECTORY_SEPARATOR . '*') ?: []);
             @rmdir($dir);
         }
+    }
+
+    private function testRequestHandlesApiEntrypointAndForwardedHttps(): void
+    {
+        $origServer = $_SERVER;
+        try {
+            $_SERVER = [
+                'REQUEST_METHOD'        => 'GET',
+                'REQUEST_URI'           => '/api/dashboard',
+                'SCRIPT_NAME'           => '/api/index.php',
+                'HTTP_X_FORWARDED_PROTO'=> 'https',
+            ];
+            $vercelReq = Request::capture();
+            $this->assertSame('', $vercelReq->basePath(), 'Vercel /api/index.php must keep empty basePath');
+            $this->assertSame('/api/dashboard', $vercelReq->path(), 'Vercel /api/index.php must preserve /api/* route path');
+            $this->assertTrue($vercelReq->isSecure(), 'Forwarded HTTPS header must mark request as secure');
+
+            $_SERVER = [
+                'REQUEST_METHOD' => 'GET',
+                'REQUEST_URI'    => '/SplitMate/login',
+                'SCRIPT_NAME'    => '/SplitMate/public/index.php',
+            ];
+            $xamppReq = Request::capture();
+            $this->assertSame('/SplitMate', $xamppReq->basePath(), 'XAMPP subdirectory basePath remains preserved');
+            $this->assertSame('/login', $xamppReq->path(), 'XAMPP subdirectory route path resolves cleanly');
+            $this->assertTrue(!$xamppReq->isSecure(), 'Plain HTTP request is not secure');
+        } finally {
+            $_SERVER = $origServer;
+        }
+    }
+
+    private function testDatabaseBuildPdoOptionsConfiguresSslForCloudHosts(): void
+    {
+        $localOpts = Database::buildPdoOptions(['ssl_mode' => 'disabled']);
+        $this->assertTrue(
+            !array_key_exists(PDO::MYSQL_ATTR_SSL_CA, $localOpts),
+            'Disabled SSL mode does not attach SSL options'
+        );
+
+        $fakePem = "-----BEGIN CERTIFICATE-----\nFAKECERTDATA\n-----END CERTIFICATE-----";
+        $cloudOpts = Database::buildPdoOptions([
+            'ssl_mode'   => 'required',
+            'ssl_ca'     => $fakePem,
+            'ssl_verify' => true,
+        ]);
+
+        $caFile = $cloudOpts[PDO::MYSQL_ATTR_SSL_CA] ?? null;
+        try {
+            $this->assertTrue(is_string($caFile) && is_file($caFile), 'Inline PEM cert materializes to a readable CA file');
+            $this->assertSame(true, $cloudOpts[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] ?? null, 'SSL verification enabled');
+        } finally {
+            if (is_string($caFile) && is_file($caFile)) {
+                @unlink($caFile);
+            }
+        }
+    }
+
+    private function testDbSessionHandlerReadsWritesDestroysAndGarbageCollects(): void
+    {
+        $pdo = new PDO('sqlite::memory:', null, null, [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $pdo->exec('CREATE TABLE sessions (id TEXT PRIMARY KEY, payload TEXT NOT NULL, last_activity INTEGER NOT NULL)');
+
+        $handler = new DbSessionHandler($pdo);
+        $this->assertTrue($handler->open('', 'splitmate_session'), 'Session open succeeds');
+        $this->assertSame('', $handler->read('missing-id'), 'Missing session returns empty payload');
+
+        $this->assertTrue($handler->write('sess-1', 'user|i:42;'), 'Session write succeeds');
+        $this->assertSame('user|i:42;', $handler->read('sess-1'), 'Session read returns saved payload');
+
+        $this->assertTrue($handler->write('sess-1', 'user|i:99;'), 'Session upsert updates payload');
+        $this->assertSame('user|i:99;', $handler->read('sess-1'), 'Updated payload persists');
+
+        $pdo->exec("INSERT INTO sessions (id, payload, last_activity) VALUES ('expired-1', 'old', 1)");
+        $deleted = $handler->gc(60);
+        $this->assertSame(1, $deleted, 'Garbage collection clears expired session row');
+        $this->assertSame('', $handler->read('expired-1'), 'Expired session removed');
+
+        $this->assertTrue($handler->destroy('sess-1'), 'Session destroy removes active row');
+        $this->assertSame('', $handler->read('sess-1'), 'Destroyed session reads empty');
     }
 }
 

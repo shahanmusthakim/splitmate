@@ -20,7 +20,7 @@ final class Session
     private const ERRORS_KEY = '_errors';
     private const SUBMISSION_TOKENS_KEY = '_submission_tokens';
 
-    /** @param array{name: string, samesite: string} $config */
+    /** @param array{name: string, samesite: string, driver?: string} $config */
     public static function start(array $config, bool $secure): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
@@ -31,6 +31,10 @@ final class Session
         ini_set('session.use_only_cookies', '1');
         ini_set('session.use_trans_sid', '0');
         ini_set('session.cookie_httponly', '1');
+
+        if (($config['driver'] ?? 'file') === 'database') {
+            session_set_save_handler(new DbSessionHandler(), true);
+        }
 
         $sameSite = in_array($config['samesite'], ['Strict', 'Lax'], true) ? $config['samesite'] : 'Strict';
 

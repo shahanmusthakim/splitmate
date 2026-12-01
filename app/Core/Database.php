@@ -45,11 +45,12 @@ final class Database
         );
 
         try {
-            self::$connection = new PDO($dsn, $config['username'], $config['password'], [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
+            self::$connection = new PDO(
+                $dsn,
+                $config['username'],
+                $config['password'],
+                self::buildPdoOptions($config)
+            );
         } catch (PDOException $exception) {
             // Log the driver message (never contains the password) and throw a
             // new, generic exception. The original is deliberately not chained,
@@ -65,6 +66,66 @@ final class Database
         }
 
         return self::$connection;
+    }
+
+    /**
+     * Build PDO connection options including optional TLS/SSL for hosted cloud MySQL.
+     *
+     * @param array<string, mixed> $config
+     * @return array<int, mixed>
+     */
+    public static function buildPdoOptions(array $config): array
+    {
+        $options = [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ];
+
+        $sslMode = strtolower(trim((string) ($config['ssl_mode'] ?? 'disabled')));
+        if ($sslMode === '' || $sslMode === 'disabled' || $sslMode === 'off') {
+            return $options;
+        }
+
+        $sslCa = self::resolveSslCaPath(trim((string) ($config['ssl_ca'] ?? '')));
+        if ($sslCa !== null && defined('PDO::MYSQL_ATTR_SSL_CA')) {
+            $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
+        }
+
+        if (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')) {
+            $verify = ($sslMode === 'verify_ca' || $sslMode === 'verify_identity')
+                ? true
+                : (bool) ($config['ssl_verify'] ?? ($sslMode !== 'skip_verify'));
+            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = $verify;
+        }
+
+        return $options;
+    }
+
+    private static function resolveSslCaPath(string $ca): ?string
+    {
+        if ($ca === '') {
+            foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt'] as $systemCa) {
+                if (is_file($systemCa)) {
+                    return $systemCa;
+                }
+            }
+
+            return null;
+        }
+
+        if (str_contains($ca, 'BEGIN CERTIFICATE')) {
+            $pem = str_replace('\n', "\n", $ca);
+            $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'splitmate-db-ca-' . sha1($pem) . '.pem';
+            if (!is_file($path)) {
+                @file_put_contents($path, $pem);
+                @chmod($path, 0600);
+            }
+
+            return $path;
+        }
+
+        return is_file($ca) ? $ca : null;
     }
 
     /**

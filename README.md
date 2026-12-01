@@ -120,7 +120,13 @@ Test suites:
 - [tests/BalanceAndSettlementTest.php](file:///c:/xampp/htdocs/SplitMate/tests/BalanceAndSettlementTest.php) (`10` tests)
 - [tests/DashboardTest.php](file:///c:/xampp/htdocs/SplitMate/tests/DashboardTest.php) (`6` tests)
 - [tests/ExportTest.php](file:///c:/xampp/htdocs/SplitMate/tests/ExportTest.php) (`6` tests)
-- [tests/SecurityAuditTest.php](file:///c:/xampp/htdocs/SplitMate/tests/SecurityAuditTest.php) (`6` tests)
+- [tests/SecurityAuditTest.php](file:///c:/xampp/htdocs/SplitMate/tests/SecurityAuditTest.php) (`9` tests)
+
+---
+
+## Cloud Deployment (Vercel)
+
+SplitMate includes [vercel.json](file:///c:/xampp/htdocs/SplitMate/vercel.json), [api/index.php](file:///c:/xampp/htdocs/SplitMate/api/index.php), [.vercelignore](file:///c:/xampp/htdocs/SplitMate/.vercelignore), PDO database-backed sessions ([DbSessionHandler.php](file:///c:/xampp/htdocs/SplitMate/app/Core/DbSessionHandler.php)), and TLS/SSL MySQL support ([Database.php](file:///c:/xampp/htdocs/SplitMate/app/Core/Database.php)) for deployment on Vercel paired with an external MySQL 8+ database. Follow the full walkthrough in [docs/VERCEL_DEPLOYMENT.md](file:///c:/xampp/htdocs/SplitMate/docs/VERCEL_DEPLOYMENT.md).
 
 ---
 
@@ -131,6 +137,7 @@ Test suites:
 - [Database Design](file:///c:/xampp/htdocs/SplitMate/docs/DATABASE_DESIGN.md)
 - [UI/UX Design](file:///c:/xampp/htdocs/SplitMate/docs/UI_DESIGN.md)
 - [Technical Documentation](file:///c:/xampp/htdocs/SplitMate/docs/TECHNICAL_DOCUMENTATION.md)
+- [Vercel Deployment Guide](file:///c:/xampp/htdocs/SplitMate/docs/VERCEL_DEPLOYMENT.md)
 - [User Guide](file:///c:/xampp/htdocs/SplitMate/docs/USER_GUIDE.md)
 - [Code Walkthrough](file:///c:/xampp/htdocs/SplitMate/docs/CODE_WALKTHROUGH.md)
 - [Security & Functional Audit Test Report](file:///c:/xampp/htdocs/SplitMate/docs/TEST_REPORT.md)

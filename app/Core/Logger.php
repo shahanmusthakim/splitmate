@@ -12,7 +12,7 @@ namespace App\Core;
  */
 final class Logger
 {
-    private const SENSITIVE_KEYS = ['password', 'password_hash', 'token', '_csrf', 'secret'];
+    private const SENSITIVE_KEYS = ['password', 'password_hash', 'db_password', 'token', '_csrf', 'secret'];
 
     private static string $directory = '';
 
@@ -42,14 +42,6 @@ final class Logger
     /** @param array<string, mixed> $context */
     private static function write(string $level, string $message, array $context): void
     {
-        if (self::$directory === '') {
-            return;
-        }
-
-        if (!is_dir(self::$directory)) {
-            @mkdir(self::$directory, 0775, true);
-        }
-
         $line = sprintf('[%s] %s: %s', date('Y-m-d H:i:s'), $level, $message);
 
         if ($context !== []) {
@@ -59,12 +51,26 @@ final class Logger
             );
         }
 
-        // Logging must never break the request, so failures are silenced.
-        @file_put_contents(
-            self::$directory . DIRECTORY_SEPARATOR . 'app-' . date('Y-m-d') . '.log',
-            $line . PHP_EOL,
-            FILE_APPEND | LOCK_EX
-        );
+        $written = false;
+        if (self::$directory !== '') {
+            if (!is_dir(self::$directory)) {
+                @mkdir(self::$directory, 0775, true);
+            }
+
+            if (is_dir(self::$directory) && is_writable(self::$directory)) {
+                // Logging must never break the request, so file errors stay non-fatal.
+                $written = @file_put_contents(
+                    self::$directory . DIRECTORY_SEPARATOR . 'app-' . date('Y-m-d') . '.log',
+                    $line . PHP_EOL,
+                    FILE_APPEND | LOCK_EX
+                ) !== false;
+            }
+        }
+
+        // On read-only serverless deployments (e.g. Vercel), also stream redacted errors to runtime logs.
+        if ((!$written || Env::get('VERCEL') !== null) && !defined('SPLITMATE_TESTING')) {
+            error_log($line);
+        }
     }
 
     /**

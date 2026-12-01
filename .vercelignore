@@ -1,0 +1,15 @@
+.git
+.env
+.env.example
+.htaccess
+public/.htaccess
+.vscode
+.idea
+node_modules
+vendor
+tests
+docs
+database
+storage
+README.md
+AI_LOG.md

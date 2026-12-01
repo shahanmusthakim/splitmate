@@ -55,6 +55,12 @@ final class Request
     {
         $scriptDir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
 
+        // Serverless front controllers mounted at /api/index.php (e.g. Vercel)
+        // serve root URLs and /api/* endpoints rather than a subdirectory install.
+        if (strtolower($scriptDir) === '/api') {
+            return ['', self::normalize($uriPath)];
+        }
+
         // e.g. "/SplitMate/public" and, for the root .htaccess fallback, "/SplitMate".
         $candidates = [$scriptDir];
         if (str_ends_with(strtolower($scriptDir), '/public')) {
@@ -135,8 +141,14 @@ final class Request
     public function isSecure(): bool
     {
         $https = strtolower((string) ($this->server['HTTPS'] ?? ''));
+        if ($https !== '' && $https !== 'off') {
+            return true;
+        }
 
-        return ($https !== '' && $https !== 'off') || (string) ($this->server['SERVER_PORT'] ?? '') === '443';
+        $forwardedProto = strtolower(trim(explode(',', (string) ($this->server['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+
+        return $forwardedProto === 'https'
+            || (string) ($this->server['SERVER_PORT'] ?? '') === '443';
     }
 
     /** @return array<string, mixed> */

@@ -222,3 +222,15 @@ CREATE TABLE `settlements` (
     -- Composite index for balance queries between two users in a group.
     INDEX `idx_settlements_group_users` (`group_id`, `paid_by`, `paid_to`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 7. SESSIONS (Database-backed PHP sessions for serverless/Vercel)
+-- ============================================================
+CREATE TABLE `sessions` (
+    `id`            VARCHAR(128) NOT NULL,
+    `payload`       MEDIUMTEXT   NOT NULL,
+    `last_activity` INT UNSIGNED NOT NULL,
+
+    PRIMARY KEY (`id`),
+    INDEX `idx_sessions_last_activity` (`last_activity`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

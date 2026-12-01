@@ -125,3 +125,13 @@ This document records major AI-assisted work across the SplitMate project, inclu
 - **AI Output Summary:** Updated `docs/PROPOSAL.md` to reflect the final 6-table schema (`expense_splits`) and implemented modules; wrote `docs/TECHNICAL_DOCUMENTATION.md` covering stack, architecture, all 6 tables/columns, Mermaid & ASCII ERDs, XAMPP/MySQL/env setup, tests, and security design; wrote `docs/USER_GUIDE.md` matching real form controls with 9 screenshot placeholders (`docs/screenshots/*.png`) and an honest pending section for Dark Mode; wrote `docs/CODE_WALKTHROUGH.md` explaining 4 core source files (`SplitService`, `SettlementService`, `BalanceService`, `Csv`), 3 design decisions, 3 real Phase 10 bug fixes, and 5 code/CLI screenshot placeholders; and updated `README.md`.
 - **Developer Modifications:** *[Developer: add captured screenshots, confirm Dark Mode implementation details, and note XAMPP `.env` / live verification results]*
 - **Reason:** *[Developer: state reasons for modifications]*
+
+---
+
+### 12. Phase 12 — Vercel Serverless Deployment Readiness
+- **Date:** 2026-12-01
+- **Feature / Artifact:** `vercel.json`, `api/index.php`, `.vercelignore`, `app/Core/DbSessionHandler.php`, `app/Core/Session.php`, `app/Core/Request.php`, `app/Core/Database.php`, `app/Core/Env.php`, `app/Core/Logger.php`, `config/app.php`, `config/database.php`, `database/schema.sql`, `docs/VERCEL_DEPLOYMENT.md`, `tests/SecurityAuditTest.php`, `.env.example`, `README.md`
+- **Prompt Summary:** Prepare the SplitMate PHP/MySQL project for Vercel deployment and upload/push changes to GitHub.
+- **AI Output Summary:** Added `vercel.json` (`vercel-php@0.7.4`, `/assets/*` CDN routing, catch-all to `/api/index.php`), `api/index.php` entrypoint, `.vercelignore`, reverse-proxy HTTPS + `/api/index.php` base-path handling in `Request`, PDO database session handler (`DbSessionHandler` + `sessions` table in `database/schema.sql`), optional cloud-MySQL TLS/SSL configuration (`DB_SSL_MODE`/`DB_SSL_CA`/`DB_SSL_VERIFY`), `stderr` fallback in `Logger`, `VERCEL_DEPLOYMENT.md`, and 3 additional unit tests in `tests/SecurityAuditTest.php`.
+- **Developer Modifications:** *[Developer: configure external MySQL database and Vercel environment variables]*
+- **Reason:** *[Developer: state any hosting adjustments made during live Vercel deploy]*

@@ -59,6 +59,14 @@ final class Env
             return $serverValue;
         }
 
+        if (array_key_exists($key, $_ENV) && is_string($_ENV[$key])) {
+            return $_ENV[$key];
+        }
+
+        if (array_key_exists($key, $_SERVER) && is_string($_SERVER[$key])) {
+            return $_SERVER[$key];
+        }
+
         return self::$values[$key] ?? $default;
     }
 
