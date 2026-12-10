@@ -135,12 +135,12 @@ final class Validator
     }
 
     /**
-     * Validate group name and description (REQUIREMENTS §8.3).
+     * Validate group details, group type, and lifecycle dates.
      *
      * @param array<string, mixed> $input
      * @return array<string, string>
      */
-    public static function validateGroup(array $input): array
+    public static function validateGroup(array $input, bool $isCreate = true): array
     {
         $errors = [];
 
@@ -158,7 +158,60 @@ final class Validator
             $errors['description'] = 'Description must be 500 characters or fewer.';
         }
 
+        if ($isCreate && array_key_exists('group_type', $input)) {
+            $groupType = trim((string) $input['group_type']);
+            if (!in_array($groupType, ['one_time', 'monthly'], true)) {
+                $errors['group_type'] = 'Group type must be one-time or monthly.';
+            }
+        }
+
+        $startDate = '';
+        if ($isCreate && array_key_exists('start_date', $input) && trim((string) $input['start_date']) !== '') {
+            $startDate = trim((string) $input['start_date']);
+            if ($err = self::validateCalendarDate($startDate, 'Start date')) {
+                $errors['start_date'] = $err;
+            }
+        } elseif (!$isCreate && !empty($input['existing_start_date'])) {
+            $startDate = (string) $input['existing_start_date'];
+        } else {
+            $startDate = date('Y-m-d');
+        }
+
+        if (array_key_exists('end_date', $input) && trim((string) $input['end_date']) !== '') {
+            $endDate = trim((string) $input['end_date']);
+            if ($err = self::validateCalendarDate($endDate, 'End date')) {
+                $errors['end_date'] = $err;
+            } elseif (!isset($errors['start_date']) && $endDate < $startDate) {
+                $errors['end_date'] = 'End date must be on or after the start date.';
+            }
+        }
+
         return $errors;
+    }
+
+    public static function validateCalendarDate(mixed $raw, string $fieldLabel = 'Date'): ?string
+    {
+        $dateStr = is_string($raw) ? trim($raw) : '';
+        if ($dateStr === '') {
+            return "{$fieldLabel} is required.";
+        }
+
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $dateStr);
+        if ($parsed === false || $parsed->format('Y-m-d') !== $dateStr) {
+            return 'Please enter a valid date (YYYY-MM-DD).';
+        }
+
+        return null;
+    }
+
+    public static function validateMonthKey(mixed $raw): ?string
+    {
+        $key = is_string($raw) ? trim($raw) : '';
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $key)) {
+            return 'Please enter a valid month in YYYY-MM format.';
+        }
+
+        return null;
     }
     /**
      * Validate user registration input.
