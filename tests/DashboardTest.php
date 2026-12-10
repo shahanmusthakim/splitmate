@@ -94,8 +94,15 @@ final class DashboardTestRunner
                 description VARCHAR(500) NULL,
                 created_by INTEGER NOT NULL,
                 currency_code CHAR(3) NOT NULL DEFAULT "USD",
+                group_type TEXT NOT NULL DEFAULT "one_time",
+                start_date DATE NOT NULL DEFAULT "2026-01-01",
+                end_date DATE NULL,
+                status TEXT NOT NULL DEFAULT "active",
+                closed_at DATETIME NULL,
+                closed_by INTEGER NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
+                FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT,
+                FOREIGN KEY (closed_by) REFERENCES users(id) ON DELETE RESTRICT
             )'
         );
         $pdo->exec(
@@ -112,17 +119,45 @@ final class DashboardTestRunner
             )'
         );
         $pdo->exec(
+            'CREATE TABLE financial_periods (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                group_id INTEGER NOT NULL,
+                period_key CHAR(7) NOT NULL,
+                label VARCHAR(100) NOT NULL,
+                start_date DATE NOT NULL,
+                end_date DATE NOT NULL,
+                status TEXT NOT NULL DEFAULT "open",
+                published_at DATETIME NULL,
+                published_by INTEGER NULL,
+                closed_at DATETIME NULL,
+                closed_by INTEGER NULL,
+                created_by INTEGER NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (group_id, period_key),
+                FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE
+            )'
+        );
+        $pdo->exec(
             'CREATE TABLE expenses (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 group_id INTEGER NOT NULL,
                 paid_by INTEGER NULL,
+                financial_period_id INTEGER NULL,
+                category VARCHAR(50) NOT NULL DEFAULT "other",
                 description VARCHAR(255) NOT NULL,
                 amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
                 expense_date DATE NOT NULL,
+                status TEXT NOT NULL DEFAULT "active",
                 created_by INTEGER NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_by INTEGER NULL,
+                updated_at DATETIME NULL,
+                reversed_by INTEGER NULL,
+                reversed_at DATETIME NULL,
+                reversal_reason VARCHAR(255) NULL,
                 FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE,
                 FOREIGN KEY (paid_by) REFERENCES users(id) ON DELETE RESTRICT,
+                FOREIGN KEY (financial_period_id) REFERENCES financial_periods(id) ON DELETE SET NULL,
                 FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
             )'
         );
@@ -131,13 +166,22 @@ final class DashboardTestRunner
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 group_id INTEGER NOT NULL,
                 user_id INTEGER NOT NULL,
+                financial_period_id INTEGER NULL,
                 amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
+                payment_method VARCHAR(50) NULL,
                 note VARCHAR(255) NULL,
                 deposit_date DATE NOT NULL,
+                status TEXT NOT NULL DEFAULT "active",
                 created_by INTEGER NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_by INTEGER NULL,
+                updated_at DATETIME NULL,
+                reversed_by INTEGER NULL,
+                reversed_at DATETIME NULL,
+                reversal_reason VARCHAR(255) NULL,
                 FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
+                FOREIGN KEY (financial_period_id) REFERENCES financial_periods(id) ON DELETE SET NULL,
                 FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
             )'
         );

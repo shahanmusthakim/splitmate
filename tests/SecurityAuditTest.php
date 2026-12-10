@@ -96,11 +96,12 @@ final class SecurityAuditTestRunner
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
         $pdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT, email TEXT UNIQUE, password_hash TEXT, created_at TEXT, updated_at TEXT)');
-        $pdo->exec('CREATE TABLE `groups` (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT, created_by INTEGER, currency_code TEXT, created_at TEXT)');
+        $pdo->exec('CREATE TABLE `groups` (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT, created_by INTEGER, currency_code TEXT, group_type TEXT DEFAULT "one_time", start_date DATE DEFAULT "2026-01-01", end_date DATE NULL, status TEXT DEFAULT "active", closed_at DATETIME NULL, closed_by INTEGER NULL, created_at TEXT)');
         $pdo->exec('CREATE TABLE group_members (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, user_id INTEGER, role TEXT, status TEXT, joined_at TEXT)');
-        $pdo->exec('CREATE TABLE expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, paid_by INTEGER NULL, description TEXT, amount DECIMAL(10,2), expense_date DATE, created_by INTEGER, created_at TEXT)');
+        $pdo->exec('CREATE TABLE financial_periods (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, period_key TEXT, label TEXT, start_date DATE, end_date DATE, status TEXT DEFAULT "open", published_at DATETIME, published_by INTEGER, closed_at DATETIME, closed_by INTEGER, created_by INTEGER, created_at TEXT)');
+        $pdo->exec('CREATE TABLE expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, paid_by INTEGER NULL, financial_period_id INTEGER NULL, category TEXT DEFAULT "other", description TEXT, amount DECIMAL(10,2), expense_date DATE, status TEXT DEFAULT "active", created_by INTEGER, created_at TEXT, updated_by INTEGER NULL, updated_at DATETIME NULL, reversed_by INTEGER NULL, reversed_at DATETIME NULL, reversal_reason TEXT NULL)');
         $pdo->exec('CREATE TABLE expense_splits (id INTEGER PRIMARY KEY AUTOINCREMENT, expense_id INTEGER, user_id INTEGER, amount DECIMAL(10,2))');
-        $pdo->exec('CREATE TABLE group_deposits (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, user_id INTEGER, amount DECIMAL(10,2), note TEXT, deposit_date DATE, created_by INTEGER, created_at TEXT)');
+        $pdo->exec('CREATE TABLE group_deposits (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, user_id INTEGER, financial_period_id INTEGER NULL, amount DECIMAL(10,2), payment_method TEXT, note TEXT, deposit_date DATE, status TEXT DEFAULT "active", created_by INTEGER, created_at TEXT, updated_by INTEGER NULL, updated_at DATETIME NULL, reversed_by INTEGER NULL, reversed_at DATETIME NULL, reversal_reason TEXT NULL)');
 
         Database::setConnection($pdo);
         $alice = (new User($pdo))->create('Alice', 'alice@example.com', password_hash('Secret123', PASSWORD_DEFAULT));

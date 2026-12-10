@@ -15,6 +15,14 @@ use PDO;
  */
 final class Group
 {
+    public const TYPE_ONE_TIME = 'one_time';
+    public const TYPE_MONTHLY = 'monthly';
+    public const TYPES = [self::TYPE_ONE_TIME, self::TYPE_MONTHLY];
+
+    public const STATUS_ACTIVE = 'active';
+    public const STATUS_CLOSED = 'closed';
+    public const STATUSES = [self::STATUS_ACTIVE, self::STATUS_CLOSED];
+
     private ?PDO $pdo;
 
     public function __construct(?PDO $pdo = null)
@@ -27,17 +35,31 @@ final class Group
         return $this->pdo ??= Database::connection();
     }
 
-    public function create(string $name, ?string $description, int $createdBy, string $currencyCode): int
-    {
+    public function create(
+        string $name,
+        ?string $description,
+        int $createdBy,
+        string $currencyCode,
+        string $groupType = self::TYPE_ONE_TIME,
+        ?string $startDate = null,
+        ?string $endDate = null
+    ): int {
+        $resolvedStartDate = ($startDate !== null && $startDate !== '') ? $startDate : date('Y-m-d');
+
         $stmt = $this->db()->prepare(
-            'INSERT INTO `groups` (name, description, created_by, currency_code)
-             VALUES (:name, :description, :created_by, :currency_code)'
+            "INSERT INTO `groups`
+                (name, description, created_by, currency_code, group_type, start_date, end_date, status)
+             VALUES
+                (:name, :description, :created_by, :currency_code, :group_type, :start_date, :end_date, 'active')"
         );
         $stmt->execute([
             'name'          => $name,
             'description'   => $description,
             'created_by'    => $createdBy,
             'currency_code' => $currencyCode,
+            'group_type'    => $groupType,
+            'start_date'    => $resolvedStartDate,
+            'end_date'      => $endDate,
         ]);
 
         return (int) $this->db()->lastInsertId();
@@ -47,7 +69,8 @@ final class Group
     public function findById(int $id): ?array
     {
         $stmt = $this->db()->prepare(
-            'SELECT id, name, description, created_by, currency_code, created_at
+            'SELECT id, name, description, created_by, currency_code,
+                    group_type, start_date, end_date, status, closed_at, closed_by, created_at
              FROM `groups`
              WHERE id = :id
              LIMIT 1'
@@ -87,6 +110,50 @@ final class Group
         ]);
     }
 
+    public function updateLifecycle(int $id, string $name, ?string $description, ?string $endDate): void
+    {
+        $stmt = $this->db()->prepare(
+            'UPDATE `groups`
+             SET name = :name,
+                 description = :description,
+                 end_date = :end_date
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            'name'        => $name,
+            'description' => $description,
+            'end_date'    => $endDate,
+            'id'          => $id,
+        ]);
+    }
+
+    public function close(int $id, int $closedBy): void
+    {
+        $stmt = $this->db()->prepare(
+            "UPDATE `groups`
+             SET status = 'closed',
+                 closed_at = CURRENT_TIMESTAMP,
+                 closed_by = :closed_by
+             WHERE id = :id"
+        );
+        $stmt->execute([
+            'closed_by' => $closedBy,
+            'id'        => $id,
+        ]);
+    }
+
+    public function reopen(int $id): void
+    {
+        $stmt = $this->db()->prepare(
+            "UPDATE `groups`
+             SET status = 'active',
+                 closed_at = NULL,
+                 closed_by = NULL
+             WHERE id = :id"
+        );
+        $stmt->execute(['id' => $id]);
+    }
+
     /**
      * Deletes the group. Memberships, expenses, splits and settlements are
      * removed by the ON DELETE CASCADE foreign keys (business rule BR-09).
@@ -105,7 +172,8 @@ final class Group
     public function listForUser(int $userId): array
     {
         $stmt = $this->db()->prepare(
-            "SELECT g.id, g.name, g.description, g.currency_code, g.created_at,
+            "SELECT g.id, g.name, g.description, g.currency_code,
+                    g.group_type, g.start_date, g.end_date, g.status, g.closed_at, g.created_at,
                     gm.role,
                     (SELECT COUNT(*)
                        FROM group_members m
