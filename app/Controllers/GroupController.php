@@ -10,11 +10,16 @@ use App\Core\Request;
 use App\Core\Session;
 use App\Core\View;
 use App\Helpers\Validator;
+use App\Models\Expense;
+use App\Models\IndividualExpense;
+use App\Services\AuditService;
 use App\Services\BalanceService;
+use App\Services\DashboardService;
 use App\Services\DepositService;
 use App\Services\ExpenseService;
 use App\Services\FinancialPeriodService;
 use App\Services\GroupService;
+use App\Services\IndividualExpenseService;
 use App\Services\SettlementService;
 
 /**
@@ -33,6 +38,9 @@ final class GroupController extends BaseController
     private SettlementService $settlements;
     private DepositService $deposits;
     private FinancialPeriodService $periods;
+    private DashboardService $dashboards;
+    private IndividualExpenseService $individualExpenses;
+    private AuditService $audits;
 
     public function __construct(
         ?GroupService $groups = null,
@@ -40,7 +48,10 @@ final class GroupController extends BaseController
         ?BalanceService $balances = null,
         ?SettlementService $settlements = null,
         ?DepositService $deposits = null,
-        ?FinancialPeriodService $periods = null
+        ?FinancialPeriodService $periods = null,
+        ?DashboardService $dashboards = null,
+        ?IndividualExpenseService $individualExpenses = null,
+        ?AuditService $audits = null
     ) {
         $this->groups = $groups ?? new GroupService();
         $this->expenses = $expenses ?? new ExpenseService(null, null, null, $this->groups);
@@ -48,6 +59,9 @@ final class GroupController extends BaseController
         $this->settlements = $settlements ?? new SettlementService(null, null, null, $this->groups, $this->balances);
         $this->deposits = $deposits ?? new DepositService(null, null, null, $this->groups);
         $this->periods = $periods ?? new FinancialPeriodService(null, null, $this->groups);
+        $this->dashboards = $dashboards ?? new DashboardService(null, null, $this->groups, $this->periods);
+        $this->individualExpenses = $individualExpenses ?? new IndividualExpenseService(null, null, null, $this->groups, $this->periods);
+        $this->audits = $audits ?? new AuditService(null, $this->groups);
     }
 
     public function index(Request $request): void
@@ -81,7 +95,21 @@ final class GroupController extends BaseController
     public function show(Request $request, string $id): void
     {
         $groupId = $this->parseId($id);
-        $details = $this->groups->details($groupId, $this->userId());
+        $userId = $this->userId();
+        $details = $this->groups->details($groupId, $userId);
+        $periodSummaries = $this->periods->listSummariesForGroup($groupId, $userId);
+
+        $periodIdQuery = trim((string) $request->query('period_id', ''));
+        $selectedPeriodId = ctype_digit($periodIdQuery) && (int) $periodIdQuery > 0 ? (int) $periodIdQuery : null;
+        if ($selectedPeriodId !== null) {
+            $validIds = array_map(static fn (array $p): int => (int) $p['id'], $periodSummaries);
+            if (!in_array($selectedPeriodId, $validIds, true)) {
+                $selectedPeriodId = null;
+            }
+        }
+
+        $categoryQuery = strtolower(trim((string) $request->query('category', '')));
+        $categoryFilter = in_array($categoryQuery, Expense::CATEGORIES, true) ? $categoryQuery : '';
 
         $paidByQuery = (string) $request->query('paid_by', '');
         $paidByFilter = $paidByQuery === 'group'
@@ -91,15 +119,19 @@ final class GroupController extends BaseController
         $filters = [
             'q'         => trim((string) $request->query('q', '')),
             'paid_by'   => $paidByFilter,
+            'category'  => $categoryFilter,
+            'period_id' => $selectedPeriodId !== null ? (string) $selectedPeriodId : '',
             'date_from' => Validator::sanitizeDateFilter((string) $request->query('date_from', '')),
             'date_to'   => Validator::sanitizeDateFilter((string) $request->query('date_to', '')),
         ];
         $page = ctype_digit((string) $request->query('page', '1')) ? (int) $request->query('page', '1') : 1;
-        $expensesPage = $this->expenses->listForGroup($groupId, $this->userId(), $filters, $page, 8);
-        $balancesSummary = $this->balances->groupSummary($groupId, $this->userId());
-        $groupSettlements = $this->settlements->listForGroup($groupId, $this->userId());
-        $depositsData = $this->deposits->forGroup($groupId, $this->userId());
-        $periodSummaries = $this->periods->listSummariesForGroup($groupId, $this->userId());
+        $expensesPage = $this->expenses->listForGroup($groupId, $userId, $filters, $page, 8);
+        $balancesSummary = $this->balances->groupSummary($groupId, $userId);
+        $groupSettlements = $this->settlements->listForGroup($groupId, $userId);
+        $depositsData = $this->deposits->forGroup($groupId, $userId, false, $selectedPeriodId);
+        $groupDashboard = $this->dashboards->groupDashboard($groupId, $userId, $selectedPeriodId);
+        $individualData = $this->individualExpenses->forGroup($groupId, $userId, null, $selectedPeriodId, false);
+        $auditLogs = $this->audits->groupFeed($groupId, $userId, null, 30);
         $settlementToken = Session::issueSubmissionToken(SettlementService::TOKEN_SCOPE);
 
         View::render('groups/show', [
@@ -108,12 +140,18 @@ final class GroupController extends BaseController
             'members'           => $details['members'],
             'membershipHistory' => $details['membershipHistory'] ?? [],
             'isAdmin'           => $details['membership']['role'] === 'admin',
-            'currentUserId'     => $this->userId(),
+            'currentUserId'     => $userId,
             'expensesData'      => $expensesPage,
             'filters'           => $filters,
+            'selectedPeriodId'  => $selectedPeriodId,
+            'categories'        => Expense::CATEGORIES,
+            'individualTypes'   => IndividualExpense::TYPES,
             'balancesSummary'   => $balancesSummary,
             'groupSettlements'  => $groupSettlements,
             'depositsData'      => $depositsData,
+            'groupDashboard'    => $groupDashboard,
+            'individualData'    => $individualData,
+            'auditLogs'         => $auditLogs,
             'periodSummaries'   => $periodSummaries,
             'settlementToken'   => $settlementToken,
             'errors'            => Session::pullErrors(),
