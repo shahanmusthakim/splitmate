@@ -8,6 +8,7 @@ use App\Core\Database;
 use App\Core\HttpException;
 use App\Helpers\Money;
 use App\Helpers\Validator;
+use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Models\ExpenseSplit;
 use App\Models\Group;
@@ -15,14 +16,9 @@ use App\Models\GroupDeposit;
 use App\Models\GroupMember;
 
 /**
- * Expense management business logic, authorization, and transactional splitting.
- *
- * Authorization & payment rules:
- *  - Viewing/adding expenses: any active member of the group.
- *  - Editing/deleting an expense: the group admin OR the expense's creator
- *    (provided they are still an active member of the group).
- *  - Payment source defaults to the shared Group Balance (paid_by = null) and
- *    rejects expenses exceeding the available pool; an active individual payer is optional.
+ * Expense management business logic, admin-only financial control,
+ * late-joiner eligibility verification, soft reversals, audit logging,
+ * and transactional equal splitting.
  */
 final class ExpenseService
 {
@@ -33,6 +29,9 @@ final class ExpenseService
     private SplitService $splitter;
     private GroupDeposit $deposits;
     private Group $groups;
+    private FinancialPeriodService $periods;
+    private AuditService $audit;
+    private NotificationService $notifications;
 
     public function __construct(
         ?Expense $expenses = null,
@@ -41,7 +40,10 @@ final class ExpenseService
         ?GroupService $groupService = null,
         ?SplitService $splitter = null,
         ?GroupDeposit $deposits = null,
-        ?Group $groups = null
+        ?Group $groups = null,
+        ?FinancialPeriodService $periods = null,
+        ?AuditService $audit = null,
+        ?NotificationService $notifications = null
     ) {
         $this->expenses = $expenses ?? new Expense();
         $this->splits = $splits ?? new ExpenseSplit();
@@ -50,12 +52,15 @@ final class ExpenseService
         $this->groupService = $groupService ?? new GroupService($this->groups, $this->members);
         $this->splitter = $splitter ?? new SplitService();
         $this->deposits = $deposits ?? new GroupDeposit();
+        $this->periods = $periods ?? new FinancialPeriodService(null, $this->groups, $this->groupService, null, $this->deposits);
+        $this->audit = $audit ?? new AuditService(null, $this->groupService);
+        $this->notifications = $notifications ?? new NotificationService(null, $this->members);
     }
 
     /**
-     * Paginated, filtered expenses for a group (with splits and permissions attached).
+     * Paginated, filtered expenses for a group (viewable by any active member).
      *
-     * @param array{q?: string, paid_by?: ?int, date_from?: string, date_to?: string} $filters
+     * @param array{q?: string, paid_by?: int|string|null, date_from?: string, date_to?: string, category?: string, period_id?: int|string, include_reversed?: bool} $filters
      * @return array<string, mixed>
      */
     public function listForGroup(
@@ -67,6 +72,10 @@ final class ExpenseService
     ): array {
         $context = $this->groupService->requireMember($groupId, $actorId);
         $isAdmin = $context['membership']['role'] === GroupMember::ROLE_ADMIN;
+
+        if (!$isAdmin) {
+            $filters['include_reversed'] = false;
+        }
 
         $paginated = $this->expenses->paginateForGroup($groupId, $filters, $page, $perPage);
         $expenseIds = array_map(static fn (array $row): int => (int) $row['id'], $paginated['items']);
@@ -80,7 +89,7 @@ final class ExpenseService
             $item['amount_cents'] = Money::fromDecimalString((string) $item['amount']);
             $item['is_pool_expense'] = $item['paid_by'] === null;
             $item['paid_by_name'] = $item['paid_by'] === null ? 'Group Balance' : (string) $item['paid_by_name'];
-            $item['can_manage'] = $isAdmin || (int) $item['created_by'] === $actorId;
+            $item['can_manage'] = $isAdmin && (($item['status'] ?? Expense::STATUS_ACTIVE) === Expense::STATUS_ACTIVE);
 
             $userShareCents = null;
             foreach ($itemSplits as $split) {
@@ -97,13 +106,28 @@ final class ExpenseService
     }
 
     /**
-     * Load an expense for editing after verifying group ownership and permission.
+     * Eligible group members on $date (used to auto-filter late joiners in UI and API).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function eligibleMembersForDate(int $groupId, int $actorId, string $date): array
+    {
+        $this->groupService->requireMember($groupId, $actorId);
+        if (Validator::validateCalendarDate($date) !== null) {
+            return [];
+        }
+
+        return $this->groupService->eligibleMembersOnDate($groupId, $date);
+    }
+
+    /**
+     * Load an expense for editing (Group Admin ONLY; active group & active expense only).
      *
      * @return array{group: array<string, mixed>, expense: array<string, mixed>, members: array<int, array<string, mixed>>, participant_ids: array<int, int>}
      */
     public function getForEdit(int $groupId, int $expenseId, int $actorId): array
     {
-        $context = $this->requireAuthorizedExpense($groupId, $expenseId, $actorId);
+        $context = $this->requireAdminExpense($groupId, $expenseId, $actorId);
         $splits = $this->splits->forExpense($expenseId);
 
         return [
@@ -115,15 +139,20 @@ final class ExpenseService
     }
 
     /**
-     * Create an expense and all its equal splits inside a single transaction.
+     * Create a group expense and equal splits atomically (Group Admin ONLY).
      *
      * @param array<string, mixed> $input
      * @return array<string, mixed>
      */
     public function create(int $groupId, int $actorId, array $input): array
     {
-        $context = $this->groupService->requireMember($groupId, $actorId);
+        $context = $this->groupService->requireAdmin($groupId, $actorId);
+        if ($this->groupService->isClosed($context['group'])) {
+            return self::fail('This group is closed. Reopen it before adding expenses.', [], 409);
+        }
+
         $currency = (string) ($context['group']['currency_code'] ?? 'USD');
+        $groupName = (string) ($context['group']['name'] ?? 'Group');
 
         $validated = $this->validateAndVerifyMembers($groupId, $input);
         if ($validated['errors'] !== []) {
@@ -139,9 +168,12 @@ final class ExpenseService
             $amountDecimal,
             $actorId,
             $shares,
+            $groupName,
             $currency
         ): array {
             $this->groups->lockRow($groupId);
+            $period = $this->periods->resolveOpenPeriodForDate($groupId, $validated['expense_date'], $actorId);
+            $periodId = (int) $period['id'];
 
             if ($validated['paid_by'] === null) {
                 $pool = $this->deposits->poolSummary($groupId, null, true);
@@ -149,7 +181,7 @@ final class ExpenseService
                     $availableFormatted = Money::format($pool['available_cents'], $currency);
                     return self::fail(
                         "Insufficient Group Balance. Available pool balance is {$availableFormatted}.",
-                        ['amount' => "Amount exceeds available Group Balance ({$availableFormatted}). You can ask an admin to record a deposit or choose an individual payer."]
+                        ['amount' => "Amount exceeds available Group Balance ({$availableFormatted}). Record a deposit or choose an individual payer."]
                     );
                 }
             }
@@ -160,9 +192,39 @@ final class ExpenseService
                 $validated['description'],
                 $amountDecimal,
                 $validated['expense_date'],
-                $actorId
+                $actorId,
+                $periodId,
+                $validated['category']
             );
             $this->splits->insertMany($expenseId, $shares);
+
+            $this->audit->recordCreate(
+                $groupId,
+                $actorId,
+                AuditLog::ENTITY_GROUP_EXPENSE,
+                $expenseId,
+                [
+                    'paid_by'             => $validated['paid_by'],
+                    'financial_period_id' => $periodId,
+                    'category'            => $validated['category'],
+                    'description'         => $validated['description'],
+                    'amount'              => $amountDecimal,
+                    'expense_date'        => $validated['expense_date'],
+                    'participants'        => $validated['participant_ids'],
+                ]
+            );
+
+            $this->notifications->notifyGroupExpenseChanged(
+                $groupId,
+                $groupName,
+                $currency,
+                $expenseId,
+                'created',
+                $validated['amount_cents'],
+                $validated['description'],
+                $validated['expense_date'],
+                $actorId
+            );
 
             return ['success' => true, 'expense_id' => $expenseId];
         });
@@ -178,15 +240,16 @@ final class ExpenseService
     }
 
     /**
-     * Update an expense and recalculate its equal splits atomically.
+     * Update an expense and recalculate its equal splits atomically (Group Admin ONLY).
      *
      * @param array<string, mixed> $input
      * @return array<string, mixed>
      */
     public function update(int $groupId, int $expenseId, int $actorId, array $input): array
     {
-        $context = $this->requireAuthorizedExpense($groupId, $expenseId, $actorId);
+        $context = $this->requireAdminExpense($groupId, $expenseId, $actorId);
         $currency = (string) ($context['group']['currency_code'] ?? 'USD');
+        $groupName = (string) ($context['group']['name'] ?? 'Group');
 
         $validated = $this->validateAndVerifyMembers($groupId, $input);
         if ($validated['errors'] !== []) {
@@ -199,12 +262,21 @@ final class ExpenseService
         $txResult = Database::transaction(function () use (
             $groupId,
             $expenseId,
+            $actorId,
             $validated,
             $amountDecimal,
             $shares,
+            $groupName,
             $currency
         ): array {
             $this->groups->lockRow($groupId);
+            $locked = $this->expenses->findById($expenseId, true);
+            if ($locked === null || ($locked['status'] ?? 'active') === 'reversed') {
+                throw new HttpException(409, 'This expense has already been reversed.');
+            }
+
+            $period = $this->periods->resolveOpenPeriodForDate($groupId, $validated['expense_date'], $actorId);
+            $periodId = (int) $period['id'];
 
             if ($validated['paid_by'] === null) {
                 $pool = $this->deposits->poolSummary($groupId, $expenseId, true);
@@ -217,14 +289,56 @@ final class ExpenseService
                 }
             }
 
+            $oldSplits = $this->splits->forExpense($expenseId);
+
             $this->expenses->update(
                 $expenseId,
                 $validated['paid_by'],
                 $validated['description'],
                 $amountDecimal,
-                $validated['expense_date']
+                $validated['expense_date'],
+                $actorId,
+                $periodId,
+                $validated['category']
             );
             $this->splits->replaceForExpense($expenseId, $shares);
+
+            $this->audit->recordUpdate(
+                $groupId,
+                $actorId,
+                AuditLog::ENTITY_GROUP_EXPENSE,
+                $expenseId,
+                [
+                    'paid_by'             => $locked['paid_by'],
+                    'financial_period_id' => $locked['financial_period_id'],
+                    'category'            => $locked['category'] ?? 'other',
+                    'description'         => $locked['description'],
+                    'amount'              => $locked['amount'],
+                    'expense_date'        => $locked['expense_date'],
+                    'participants'        => array_map(static fn (array $s): int => (int) $s['user_id'], $oldSplits),
+                ],
+                [
+                    'paid_by'             => $validated['paid_by'],
+                    'financial_period_id' => $periodId,
+                    'category'            => $validated['category'],
+                    'description'         => $validated['description'],
+                    'amount'              => $amountDecimal,
+                    'expense_date'        => $validated['expense_date'],
+                    'participants'        => $validated['participant_ids'],
+                ]
+            );
+
+            $this->notifications->notifyGroupExpenseChanged(
+                $groupId,
+                $groupName,
+                $currency,
+                $expenseId,
+                'updated',
+                $validated['amount_cents'],
+                $validated['description'],
+                $validated['expense_date'],
+                $actorId
+            );
 
             return ['success' => true];
         });
@@ -240,19 +354,66 @@ final class ExpenseService
     }
 
     /**
-     * Delete an expense (and cascade its splits) when authorized.
+     * Soft-reverse a group expense while preserving audit trail and notifying members (Group Admin ONLY).
      *
      * @return array<string, mixed>
      */
-    public function delete(int $groupId, int $expenseId, int $actorId): array
+    public function reverse(int $groupId, int $expenseId, int $actorId, ?string $reason = null): array
     {
-        $context = $this->requireAuthorizedExpense($groupId, $expenseId, $actorId);
+        $context = $this->requireAdminExpense($groupId, $expenseId, $actorId);
+        $currency = (string) ($context['group']['currency_code'] ?? 'USD');
+        $groupName = (string) ($context['group']['name'] ?? 'Group');
 
-        Database::transaction(function () use ($expenseId): void {
-            $this->expenses->delete($expenseId);
+        $cleanReason = trim((string) ($reason ?? ''));
+        $resolvedReason = $cleanReason !== '' ? mb_substr($cleanReason, 0, 255, 'UTF-8') : null;
+
+        Database::transaction(function () use (
+            $groupId,
+            $expenseId,
+            $actorId,
+            $resolvedReason,
+            $groupName,
+            $currency
+        ): void {
+            $this->groups->lockRow($groupId);
+            $locked = $this->expenses->findById($expenseId, true);
+            if ($locked === null || ($locked['status'] ?? 'active') === 'reversed') {
+                throw new HttpException(409, 'This expense has already been reversed.');
+            }
+
+            $this->expenses->reverse($expenseId, $actorId, $resolvedReason);
+
+            $this->audit->recordReverse(
+                $groupId,
+                $actorId,
+                AuditLog::ENTITY_GROUP_EXPENSE,
+                $expenseId,
+                ['status' => 'active', 'amount' => $locked['amount']],
+                ['status' => 'reversed'],
+                null,
+                $resolvedReason
+            );
+
+            $this->notifications->notifyGroupExpenseChanged(
+                $groupId,
+                $groupName,
+                $currency,
+                $expenseId,
+                'reversed',
+                Money::fromDecimalString((string) $locked['amount']),
+                (string) $locked['description'],
+                (string) $locked['expense_date'],
+                $actorId
+            );
         });
 
-        return self::ok('Expense "' . $context['expense']['description'] . '" deleted.');
+        return self::ok('Expense "' . $context['expense']['description'] . '" reversed.');
+    }
+
+    /** Backwards-compatible alias delegating to non-destructive soft-reversal. */
+    public function delete(int $groupId, int $expenseId, int $actorId): array
+    {
+        return $this->reverse($groupId, $expenseId, $actorId, 'Reversed by admin');
     }
 
     // ------------------------------------------------------------------
@@ -260,25 +421,25 @@ final class ExpenseService
     // ------------------------------------------------------------------
 
     /**
-     * Verify membership, confirm the expense belongs to $groupId, and
-     * confirm the actor is either a group admin or the expense creator.
+     * Require group admin role, verify expense belongs to group, and enforce active group & expense state.
      *
      * @return array{group: array<string, mixed>, membership: array<string, mixed>, expense: array<string, mixed>}
      */
-    private function requireAuthorizedExpense(int $groupId, int $expenseId, int $actorId): array
+    private function requireAdminExpense(int $groupId, int $expenseId, int $actorId): array
     {
-        $context = $this->groupService->requireMember($groupId, $actorId);
+        $context = $this->groupService->requireAdmin($groupId, $actorId);
         $expense = $this->expenses->findById($expenseId);
 
         if ($expense === null || (int) $expense['group_id'] !== $groupId) {
             throw new HttpException(404, 'This expense could not be found.');
         }
 
-        $isAdmin = $context['membership']['role'] === GroupMember::ROLE_ADMIN;
-        $isCreator = (int) $expense['created_by'] === $actorId;
+        if ($this->groupService->isClosed($context['group'])) {
+            throw new HttpException(409, 'This group is closed. Reopen it before modifying expenses.');
+        }
 
-        if (!$isAdmin && !$isCreator) {
-            throw new HttpException(403, 'You do not have permission to modify this expense.');
+        if (($expense['status'] ?? Expense::STATUS_ACTIVE) === Expense::STATUS_REVERSED) {
+            throw new HttpException(409, 'Reversed expenses cannot be modified.');
         }
 
         $context['expense'] = $expense;
@@ -288,7 +449,7 @@ final class ExpenseService
 
     /**
      * @param array<string, mixed> $input
-     * @return array{errors: array<string, string>, description: string, amount_cents: int, expense_date: string, paid_by: ?int, participant_ids: array<int, int>}
+     * @return array{errors: array<string, string>, description: string, amount_cents: int, expense_date: string, paid_by: ?int, category: string, participant_ids: array<int, int>}
      */
     private function validateAndVerifyMembers(int $groupId, array $input): array
     {
@@ -296,18 +457,30 @@ final class ExpenseService
         $errors = $parsed['errors'];
 
         $activeMembers = $this->members->activeMembers($groupId);
-        $activeIds = array_map(static fn (array $m): int => (int) $m['user_id'], $activeMembers);
+        $activeById = [];
+        foreach ($activeMembers as $member) {
+            $activeById[(int) $member['user_id']] = $member;
+        }
 
         $paidBy = $parsed['paid_by'];
-        if (!isset($errors['paid_by']) && $paidBy !== null && !in_array($paidBy, $activeIds, true)) {
+        if (!isset($errors['paid_by']) && $paidBy !== null && !isset($activeById[$paidBy])) {
             $errors['paid_by'] = 'The selected payer must be an active member of this group.';
         }
 
+        $expenseDate = trim((string) ($input['expense_date'] ?? ''));
         $participantIds = $parsed['participant_ids'];
+
         if (!isset($errors['participants'])) {
             foreach ($participantIds as $pid) {
-                if (!in_array($pid, $activeIds, true)) {
+                if (!isset($activeById[$pid])) {
                     $errors['participants'] = 'All selected participants must be active members of this group.';
+                    break;
+                }
+
+                // Late-joining member rule (§7): member must have been eligible on $expenseDate.
+                if (!isset($errors['expense_date']) && !$this->groupService->isUserEligibleOnDate($groupId, $pid, $expenseDate)) {
+                    $memberName = (string) $activeById[$pid]['full_name'];
+                    $errors['participants'] = "{$memberName} was not an eligible member on {$expenseDate} (joined after that date or outside an active stint).";
                     break;
                 }
             }
@@ -317,8 +490,9 @@ final class ExpenseService
             'errors'          => $errors,
             'description'     => trim((string) ($input['description'] ?? '')),
             'amount_cents'    => (int) ($parsed['amount_cents'] ?? 0),
-            'expense_date'    => trim((string) ($input['expense_date'] ?? '')),
+            'expense_date'    => $expenseDate,
             'paid_by'         => $paidBy,
+            'category'        => $parsed['category'],
             'participant_ids' => $participantIds,
         ];
     }

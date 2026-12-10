@@ -9,6 +9,7 @@ use App\Core\HttpException;
 use App\Core\Session;
 use App\Helpers\Money;
 use App\Helpers\Validator;
+use App\Models\AuditLog;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Settlement;
@@ -17,7 +18,8 @@ use App\Models\Settlement;
  * Validates and records debt settlements safely inside database transactions.
  *
  * Security & correctness invariants:
- *  - Only the authenticated member can record a payment they sent (paid_by === actorId).
+ *  - Group Admin ONLY can record settlements (regular members blocked with 403).
+ *  - Closed groups are read-only and reject settlements (409).
  *  - Both sender and receiver must be active members of the target group.
  *  - Frontend-supplied balances are never trusted; outstanding debt is
  *    recalculated server-side inside a transaction with FOR UPDATE row locks.
@@ -32,39 +34,41 @@ final class SettlementService
     private GroupMember $members;
     private GroupService $groupService;
     private BalanceService $balances;
+    private AuditService $audit;
 
     public function __construct(
         ?Settlement $settlements = null,
         ?Group $groups = null,
         ?GroupMember $members = null,
         ?GroupService $groupService = null,
-        ?BalanceService $balances = null
+        ?BalanceService $balances = null,
+        ?AuditService $audit = null
     ) {
         $this->settlements = $settlements ?? new Settlement();
         $this->groups = $groups ?? new Group();
         $this->members = $members ?? new GroupMember();
         $this->groupService = $groupService ?? new GroupService($this->groups, $this->members);
         $this->balances = $balances ?? new BalanceService(null, $this->groupService, $this->members);
+        $this->audit = $audit ?? new AuditService(null, $this->groupService);
     }
 
     /**
-     * Record a confirmed settlement from $actorId to another active group member.
+     * Record a confirmed settlement inside a group (Group Admin ONLY).
      *
      * @param array<string, mixed> $input
      * @return array<string, mixed>
      */
     public function record(int $groupId, int $actorId, array $input, ?string $submissionToken = null): array
     {
-        // 1. Actor must belong to this group.
-        $context = $this->groupService->requireMember($groupId, $actorId);
-        $currency = (string) ($context['group']['currency_code'] ?? 'USD');
-
-        // 2. Reject spoofed sender (paid_by) if supplied in request payload.
-        if (isset($input['paid_by']) && (string) $input['paid_by'] !== '' && (int) $input['paid_by'] !== $actorId) {
-            throw new HttpException(403, 'You can only record settlements that you paid yourself.');
+        // 1. Only Group Admin can perform financial operations / settlements (§1).
+        $context = $this->groupService->requireAdmin($groupId, $actorId);
+        if ($this->groupService->isClosed($context['group'])) {
+            return self::fail('This group is closed. Reopen it before recording settlements.', [], 409);
         }
 
-        // 3. Reject duplicate submission of the exact same form/payment token.
+        $currency = (string) ($context['group']['currency_code'] ?? 'USD');
+
+        // 2. Reject duplicate submission of the exact same form/payment token.
         if ($submissionToken !== null && !Session::hasSubmissionToken(self::TOKEN_SCOPE, $submissionToken)) {
             return self::fail(
                 'This settlement has already been submitted or expired. Refresh the page before trying again.',
@@ -73,14 +77,28 @@ final class SettlementService
             );
         }
 
-        // 4. Validate input fields.
+        // 3. Validate settlement fields and paying member.
         $validated = Validator::validateSettlement($input);
         $errors = $validated['errors'];
         $paidTo = $validated['paid_to'] ?? 0;
 
+        $paidByRaw = trim((string) ($input['paid_by'] ?? ''));
+        $paidBy = $actorId;
+        if ($paidByRaw !== '') {
+            if (!ctype_digit($paidByRaw) || (int) $paidByRaw <= 0) {
+                $errors['paid_by'] = 'Please select a valid paying member.';
+            } else {
+                $paidBy = (int) $paidByRaw;
+                $senderMembership = $this->members->find($groupId, $paidBy);
+                if ($senderMembership === null || $senderMembership['status'] !== 'active') {
+                    $errors['paid_by'] = 'The paying user must be an active member of this group.';
+                }
+            }
+        }
+
         if (!isset($errors['paid_to'])) {
-            if ($paidTo === $actorId) {
-                $errors['paid_to'] = 'You cannot record a settlement to yourself.';
+            if ($paidTo === $paidBy) {
+                $errors['paid_to'] = 'Payer and recipient must be different members.';
             } else {
                 $recipientMembership = $this->members->find($groupId, $paidTo);
                 if ($recipientMembership === null || $recipientMembership['status'] !== 'active') {
@@ -96,10 +114,11 @@ final class SettlementService
         $amountCents = (int) $validated['amount_cents'];
         $settlementDate = $validated['settlement_date'];
 
-        // 5. Transactional balance recalculation with row locks + atomic insert.
+        // 4. Transactional balance recalculation with row locks + atomic insert.
         $txResult = Database::transaction(function () use (
             $groupId,
             $actorId,
+            $paidBy,
             $paidTo,
             $amountCents,
             $settlementDate,
@@ -107,12 +126,12 @@ final class SettlementService
         ): array {
             $this->groups->lockRow($groupId);
 
-            $outstandingCents = $this->balances->pairwiseOwedCents($groupId, $actorId, $paidTo, true);
+            $outstandingCents = $this->balances->pairwiseOwedCents($groupId, $paidBy, $paidTo, true);
 
             if ($outstandingCents <= 0) {
                 return self::fail(
-                    'You do not owe this member any money in this group.',
-                    ['amount' => 'No outstanding debt exists with this member.']
+                    'There is no outstanding debt from this payer to the selected recipient.',
+                    ['amount' => 'No outstanding debt exists for this pair.']
                 );
             }
 
@@ -124,14 +143,29 @@ final class SettlementService
                 );
             }
 
+            $amountDecimal = Money::toDecimal($amountCents);
             $settlementId = $this->settlements->create(
                 $groupId,
-                $actorId,
+                $paidBy,
                 $paidTo,
-                Money::toDecimal($amountCents),
+                $amountDecimal,
                 $settlementDate,
                 $actorId,
                 Settlement::STATUS_CONFIRMED
+            );
+
+            $this->audit->recordCreate(
+                $groupId,
+                $actorId,
+                'settlement',
+                $settlementId,
+                [
+                    'paid_by'         => $paidBy,
+                    'paid_to'         => $paidTo,
+                    'amount'          => $amountDecimal,
+                    'settlement_date' => $settlementDate,
+                ],
+                $paidTo
             );
 
             return [

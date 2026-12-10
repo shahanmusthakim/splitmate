@@ -94,6 +94,13 @@ final class Validator
             }
         }
 
+        $allowedCategories = ['food', 'electricity', 'gas', 'internet', 'rent', 'transportation', 'maintenance', 'supplies', 'other'];
+        $categoryRaw = strtolower(trim((string) ($input['category'] ?? 'other')));
+        $category = $categoryRaw === '' ? 'other' : $categoryRaw;
+        if (!in_array($category, $allowedCategories, true)) {
+            $errors['category'] = 'Please select a valid expense category.';
+        }
+
         $rawParticipants = $input['participants'] ?? [];
         $participantIds = [];
         $invalidParticipant = false;
@@ -130,6 +137,7 @@ final class Validator
             'errors'          => $errors,
             'amount_cents'    => $amountCents,
             'paid_by'         => $paidBy,
+            'category'        => $category,
             'participant_ids' => $participantIds,
         ];
     }
@@ -376,7 +384,7 @@ final class Validator
      * Validate group deposit input (admin-only deposit into group pool).
      *
      * @param array<string, mixed> $input
-     * @return array{errors: array<string, string>, user_id: ?int, amount_cents: ?int, deposit_date: string, note: ?string}
+     * @return array{errors: array<string, string>, user_id: ?int, amount_cents: ?int, deposit_date: string, payment_method: ?string, note: ?string}
      */
     public static function validateDeposit(array $input): array
     {
@@ -395,13 +403,13 @@ final class Validator
         }
 
         $depositDate = trim((string) ($input['deposit_date'] ?? ''));
-        if ($depositDate === '') {
-            $errors['deposit_date'] = 'Deposit date is required.';
-        } else {
-            $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $depositDate);
-            if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $depositDate) {
-                $errors['deposit_date'] = 'Please enter a valid date (YYYY-MM-DD).';
-            }
+        if ($err = self::validateCalendarDate($depositDate, 'Deposit date')) {
+            $errors['deposit_date'] = $err;
+        }
+
+        $methodRaw = trim((string) ($input['payment_method'] ?? ''));
+        if (mb_strlen($methodRaw, 'UTF-8') > 50) {
+            $errors['payment_method'] = 'Payment method must be 50 characters or fewer.';
         }
 
         $noteRaw = trim((string) ($input['note'] ?? ''));
@@ -410,11 +418,64 @@ final class Validator
         }
 
         return [
+            'errors'         => $errors,
+            'user_id'        => $userId,
+            'amount_cents'   => $amountCents,
+            'deposit_date'   => $depositDate,
+            'payment_method' => $methodRaw !== '' ? $methodRaw : null,
+            'note'           => $noteRaw !== '' ? $noteRaw : null,
+        ];
+    }
+
+    /**
+     * Validate individual member expense / fine / penalty / extra bill input.
+     *
+     * @param array<string, mixed> $input
+     * @return array{errors: array<string, string>, user_id: ?int, expense_type: string, description: string, amount_cents: ?int, expense_date: string}
+     */
+    public static function validateIndividualExpense(array $input): array
+    {
+        $errors = [];
+
+        $userRaw = trim((string) ($input['user_id'] ?? ''));
+        $userId = ctype_digit($userRaw) && (int) $userRaw > 0 ? (int) $userRaw : null;
+        if ($userId === null) {
+            $errors['user_id'] = 'Please select the group member for this individual charge.';
+        }
+
+        $allowedTypes = ['fine', 'penalty', 'extra_bill', 'custom'];
+        $typeRaw = strtolower(trim((string) ($input['expense_type'] ?? 'extra_bill')));
+        $expenseType = $typeRaw === '' ? 'extra_bill' : $typeRaw;
+        if (!in_array($expenseType, $allowedTypes, true)) {
+            $errors['expense_type'] = 'Please select a valid individual expense type.';
+        }
+
+        $description = trim((string) ($input['description'] ?? ''));
+        $descLength = mb_strlen($description, 'UTF-8');
+        if ($descLength === 0) {
+            $errors['description'] = 'Description is required.';
+        } elseif ($descLength < 2 || $descLength > 255) {
+            $errors['description'] = 'Description must be between 2 and 255 characters.';
+        }
+
+        $amountRaw = $input['amount'] ?? '';
+        $amountCents = Money::parsePositiveCents(is_string($amountRaw) || is_int($amountRaw) ? $amountRaw : '');
+        if ($amountCents === null) {
+            $errors['amount'] = 'Enter a valid amount between 0.01 and 999,999.99 (max 2 decimal places).';
+        }
+
+        $expenseDate = trim((string) ($input['expense_date'] ?? ''));
+        if ($err = self::validateCalendarDate($expenseDate, 'Expense date')) {
+            $errors['expense_date'] = $err;
+        }
+
+        return [
             'errors'       => $errors,
             'user_id'      => $userId,
+            'expense_type' => $expenseType,
+            'description'  => $description,
             'amount_cents' => $amountCents,
-            'deposit_date' => $depositDate,
-            'note'         => $noteRaw !== '' ? $noteRaw : null,
+            'expense_date' => $expenseDate,
         ];
     }
 

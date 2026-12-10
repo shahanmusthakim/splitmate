@@ -218,6 +218,7 @@ final class BalanceService
              FROM expense_splits es
              INNER JOIN expenses e ON e.id = es.expense_id
              WHERE e.group_id = :group_id
+               AND e.status = 'active'
                AND e.paid_by IS NOT NULL
                AND (
                    (e.paid_by = :creditor_a AND es.user_id = :debtor_a)
@@ -287,7 +288,9 @@ final class BalanceService
     /** @return array<int, array<string, mixed>> */
     private function fetchDeposits(int $groupId): array
     {
-        $stmt = $this->db()->prepare('SELECT user_id, amount FROM group_deposits WHERE group_id = :group_id');
+        $stmt = $this->db()->prepare(
+            "SELECT user_id, amount FROM group_deposits WHERE group_id = :group_id AND status = 'active'"
+        );
         $stmt->execute(['group_id' => $groupId]);
 
         return $stmt->fetchAll();
@@ -296,7 +299,9 @@ final class BalanceService
     /** @return array<int, array<string, mixed>> */
     private function fetchExpenses(int $groupId): array
     {
-        $stmt = $this->db()->prepare('SELECT id, paid_by, amount FROM expenses WHERE group_id = :group_id');
+        $stmt = $this->db()->prepare(
+            "SELECT id, paid_by, amount FROM expenses WHERE group_id = :group_id AND status = 'active'"
+        );
         $stmt->execute(['group_id' => $groupId]);
 
         return $stmt->fetchAll();
@@ -306,10 +311,10 @@ final class BalanceService
     private function fetchSplits(int $groupId): array
     {
         $stmt = $this->db()->prepare(
-            'SELECT es.expense_id, es.user_id, es.amount
+            "SELECT es.expense_id, es.user_id, es.amount
              FROM expense_splits es
              INNER JOIN expenses e ON e.id = es.expense_id
-             WHERE e.group_id = :group_id'
+             WHERE e.group_id = :group_id AND e.status = 'active'"
         );
         $stmt->execute(['group_id' => $groupId]);
 
