@@ -288,7 +288,13 @@ final class GroupFinancialDashboardAndExportTestRunner
         $auditCtrl->apiIndex(new Request('GET', "/api/groups/{$gid}/audit-logs", '', [], [], []), (string) $gid);
         $auditJson = json_decode((string) ob_get_clean(), true);
         $this->assertTrue($auditJson['success'] === true, 'Audit logs API returns success');
-        $this->assertTrue(count($auditJson['data']['logs']) >= 6, 'Audit trail includes group, member, deposit, expense, and individual events');
+        $this->assertTrue(count($auditJson['data']['logs']) >= 6, 'Audit trail includes group, member, deposit, and expense events');
+
+        foreach ($auditJson['data']['logs'] as $logRow) {
+            if (($logRow['entity_type'] ?? '') === 'individual_expense') {
+                $this->assertSame($s['bob'], (int) ($logRow['target_user_id'] ?? 0), 'Non-admin member audit API never exposes other members private fines');
+            }
+        }
     }
 }
 

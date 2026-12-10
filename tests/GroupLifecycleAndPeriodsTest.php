@@ -285,19 +285,26 @@ final class GroupLifecycleAndPeriodsTestRunner
 
         $indModel = new IndividualExpense($pdo);
         $indModel->create($gid, $bob, $janId, IndividualExpense::TYPE_FINE, 'Late cleaning', '25.00', '2026-01-18', $alice);
+        $indModel->create($gid, $carol, $janId, IndividualExpense::TYPE_PENALTY, 'Carol private penalty', '40.00', '2026-01-19', $alice);
 
         $report = $fps->report($gid, $bob, $janId);
         $this->assertSame(60000, $report['summary']['total_deposits_cents'], 'Monthly report deposit total exact');
         $this->assertSame(45000, $report['summary']['total_group_expenses_cents'], 'Monthly report expense total exact');
         $this->assertSame(15000, $report['summary']['net_balance_cents'], 'Monthly report balance exact');
-        $this->assertSame(2500, $report['summary']['total_individual_expenses_cents'], 'Individual charges summarized separately');
+        $this->assertSame(2500, $report['summary']['total_individual_expenses_cents'], 'Member monthly report shows only own individual charges');
+        $this->assertSame(1, count($report['individual_expenses']), 'Member monthly report filters out Carol private fine');
 
         $byUid = [];
         foreach ($report['members'] as $m) {
             $byUid[(int) $m['user_id']] = $m;
         }
+        $this->assertSame(null, $byUid[$carol]['individual_charges_cents'], 'Member monthly report masks other members private charges');
         $this->assertTrue(!$byUid[$bob]['is_partial_month'], 'Full-month member flagged false for partial_month');
         $this->assertTrue($byUid[$carol]['is_partial_month'], 'Mid-month joiner flagged true for partial_month');
+
+        $adminReport = $fps->report($gid, $alice, $janId);
+        $this->assertSame(6500, $adminReport['summary']['total_individual_expenses_cents'], 'Admin monthly report shows total group individual charges');
+        $this->assertSame(2, count($adminReport['individual_expenses']), 'Admin monthly report lists all individual charges');
 
         // Publishing report notifies active members Bob and Carol
         $pub = $fps->publishReport($gid, $alice, $janId);

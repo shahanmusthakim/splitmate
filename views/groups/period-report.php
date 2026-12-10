@@ -107,7 +107,7 @@ $periodBase = "/groups/{$groupId}/periods/{$periodId}";
             </p>
         </div>
         <div class="rounded-xl border border-slate-200 bg-white p-4">
-            <p class="text-xs text-slate-500">Individual Charges</p>
+            <p class="text-xs text-slate-500"><?= $isAdmin ? 'Individual Charges' : 'Your Individual Charges' ?></p>
             <p class="mt-1 text-xl font-semibold tabular-nums text-rose-700">
                 <?= Html::e(Money::format((int) $summary['total_individual_expenses_cents'], $currency)) ?>
             </p>
@@ -154,8 +154,10 @@ $periodBase = "/groups/{$groupId}/periods/{$periodId}";
                                 <td class="px-3 py-2.5 text-right font-medium tabular-nums text-emerald-700">
                                     <?= Html::e(Money::format((int) $m['total_deposit_cents'], $currency)) ?>
                                 </td>
-                                <td class="px-3 py-2.5 text-right font-medium tabular-nums text-rose-700">
-                                    <?= Html::e(Money::format((int) $m['individual_charges_cents'], $currency)) ?>
+                                <td class="px-3 py-2.5 text-right font-medium tabular-nums <?= $m['individual_charges_cents'] !== null ? 'text-rose-700' : 'text-slate-400' ?>">
+                                    <?= $m['individual_charges_cents'] !== null
+                                        ? Html::e(Money::format((int) $m['individual_charges_cents'], $currency))
+                                        : 'Private' ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

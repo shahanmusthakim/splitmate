@@ -128,12 +128,25 @@ final class AuditService
     /**
      * Authorized group audit trail (active members and admins only).
      *
+     * Privacy rule: individual_expense audit entries belonging to other members
+     * are filtered out when viewed by a non-admin member.
+     *
      * @return array<int, array<string, mixed>>
      */
     public function groupFeed(int $groupId, int $actorUserId, ?string $entityType = null, int $limit = 100): array
     {
-        $this->groupService->requireMember($groupId, $actorUserId);
+        $context = $this->groupService->requireMember($groupId, $actorUserId);
+        $isAdmin = ($context['membership']['role'] ?? 'member') === \App\Models\GroupMember::ROLE_ADMIN;
 
-        return $this->logs->listForGroup($groupId, $entityType, $limit);
+        $rows = $this->logs->listForGroup($groupId, $entityType, $limit);
+        if ($isAdmin) {
+            return $rows;
+        }
+
+        return array_values(array_filter(
+            $rows,
+            static fn (array $row): bool => ($row['entity_type'] ?? '') !== AuditLog::ENTITY_INDIVIDUAL_EXPENSE
+                || (int) ($row['target_user_id'] ?? 0) === $actorUserId
+        ));
     }
 }

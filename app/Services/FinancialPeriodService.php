@@ -196,6 +196,7 @@ final class FinancialPeriodService
     public function report(int $groupId, int $userId, int $periodId): array
     {
         $context = $this->groupService->requireMember($groupId, $userId);
+        $isAdmin = ($context['membership']['role'] ?? 'member') === 'admin';
         $period = $this->periods->findById($periodId);
 
         if ($period === null || (int) $period['group_id'] !== $groupId) {
@@ -204,7 +205,13 @@ final class FinancialPeriodService
 
         $depositItems = $this->deposits->listForGroup($groupId, 200, false, $periodId);
         $expenseItems = $this->periodExpenses($groupId, $periodId);
-        $individualItems = $this->individualExpenses->listForGroup($groupId, null, $periodId, false, 200);
+        $individualItems = $this->individualExpenses->listForGroup(
+            $groupId,
+            $isAdmin ? null : $userId,
+            $periodId,
+            false,
+            200
+        );
 
         $depositTotalsByUser = $this->deposits->memberTotalsForGroup($groupId, $periodId);
         $individualTotalsByUser = $this->individualExpenses->memberTotalsForGroup($groupId, $periodId);
@@ -214,14 +221,18 @@ final class FinancialPeriodService
         foreach ($expenseItems as $exp) {
             $totalGroupExpensesCents += Money::fromDecimalString((string) $exp['amount']);
         }
-        $totalIndividualCents = array_sum($individualTotalsByUser);
+        $totalIndividualCents = $isAdmin
+            ? array_sum($individualTotalsByUser)
+            : ($individualTotalsByUser[$userId] ?? 0);
 
         $memberRows = $this->buildPeriodMemberRows(
             $groupId,
             (string) $period['start_date'],
             (string) $period['end_date'],
             $depositTotalsByUser,
-            $individualTotalsByUser
+            $individualTotalsByUser,
+            $isAdmin,
+            $userId
         );
 
         return [
@@ -385,7 +396,9 @@ final class FinancialPeriodService
         string $periodStart,
         string $periodEnd,
         array $depositTotalsByUser,
-        array $individualTotalsByUser
+        array $individualTotalsByUser,
+        bool $isAdmin = true,
+        int $viewerId = 0
     ): array {
         $stmt = $this->db()->prepare(
             'SELECT u.id AS user_id, u.full_name, u.email,
@@ -414,6 +427,7 @@ final class FinancialPeriodService
             $firstFrom = (string) $row['first_from'];
             $lastTo = (string) $row['last_to'];
             $isPartial = ($firstFrom > $periodStart) || ($lastTo < $periodEnd);
+            $canSeeInd = $isAdmin || $uid === $viewerId;
 
             $rows[] = [
                 'user_id'                  => $uid,
@@ -423,7 +437,7 @@ final class FinancialPeriodService
                 'effective_to'             => $lastTo < $periodEnd ? $lastTo : null,
                 'is_partial_month'         => $isPartial,
                 'total_deposit_cents'      => $depositTotalsByUser[$uid] ?? 0,
-                'individual_charges_cents' => $individualTotalsByUser[$uid] ?? 0,
+                'individual_charges_cents' => $canSeeInd ? ($individualTotalsByUser[$uid] ?? 0) : null,
             ];
         }
 
@@ -439,6 +453,7 @@ final class FinancialPeriodService
             if ($uRow === false) {
                 continue;
             }
+            $canSeeInd = $isAdmin || $uid === $viewerId;
             $rows[] = [
                 'user_id'                  => $uid,
                 'full_name'                => (string) $uRow['full_name'],
@@ -447,7 +462,7 @@ final class FinancialPeriodService
                 'effective_to'             => null,
                 'is_partial_month'         => false,
                 'total_deposit_cents'      => $depositTotalsByUser[$uid] ?? 0,
-                'individual_charges_cents' => $individualTotalsByUser[$uid] ?? 0,
+                'individual_charges_cents' => $canSeeInd ? ($individualTotalsByUser[$uid] ?? 0) : null,
             ];
         }
 
