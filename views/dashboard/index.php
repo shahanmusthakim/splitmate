@@ -48,8 +48,8 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
 
     <!-- Loading Skeleton -->
     <div data-dashboard-loading class="space-y-6" aria-busy="true" aria-label="Loading dashboard">
-        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <?php for ($i = 0; $i < 4; $i++): ?>
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            <?php for ($i = 0; $i < 5; $i++): ?>
                 <div class="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
                     <div class="h-3 w-24 rounded bg-slate-200 animate-pulse motion-reduce:animate-none"></div>
                     <div class="h-8 w-28 rounded bg-slate-200 animate-pulse motion-reduce:animate-none"></div>
@@ -82,7 +82,7 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
     <!-- Loaded Content -->
     <div data-dashboard-content class="hidden space-y-6">
         <!-- Stat Cards -->
-        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             <div class="rounded-xl border border-slate-200 bg-white p-5 space-y-1">
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Total groups</p>
                 <p data-stat="total_groups" class="text-2xl sm:text-3xl font-semibold tabular-nums text-slate-900">0</p>
@@ -90,7 +90,7 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-5 space-y-1">
-                <p class="text-xs font-medium uppercase tracking-wide text-slate-500">You paid</p>
+                <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Paid &amp; Deposited</p>
                 <p data-stat="total_paid" class="text-2xl sm:text-3xl font-semibold tabular-nums text-slate-900">$0.00</p>
                 <p class="text-xs text-slate-500">Across your groups</p>
             </div>
@@ -105,6 +105,12 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Owed to you</p>
                 <p data-stat="owed_to_you" class="text-2xl sm:text-3xl font-semibold tabular-nums text-emerald-700">$0.00</p>
                 <p class="text-xs text-slate-500">Receivable from members</p>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-white p-5 space-y-1 col-span-2 sm:col-span-1">
+                <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Fines &amp; Extra Bills</p>
+                <p data-stat="my_individual" class="text-2xl sm:text-3xl font-semibold tabular-nums text-amber-700">$0.00</p>
+                <p class="text-xs text-slate-500">Your individual charges</p>
             </div>
         </div>
 
@@ -149,10 +155,10 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
             </div>
         </div>
 
-        <!-- Bottom Grid: Balances, Recent Expenses, Recent Settlements -->
-        <div data-activity-grid class="grid gap-6 lg:grid-cols-12">
+        <!-- Bottom Grid: Balances, Recent Expenses, Recent Settlements, Individual Charges -->
+        <div data-activity-grid class="grid gap-6 md:grid-cols-2">
             <!-- Balances Summary -->
-            <div class="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+            <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
                 <div class="flex items-center justify-between">
                     <h2 class="text-base font-semibold text-slate-900">Your balances</h2>
                     <a href="<?= Html::e(Url::to('/groups')) ?>" class="text-xs font-medium text-indigo-600 hover:underline">
@@ -166,7 +172,7 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
             </div>
 
             <!-- Recent Expenses -->
-            <div class="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+            <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
                 <div class="flex items-center justify-between">
                     <h2 class="text-base font-semibold text-slate-900">Recent expenses</h2>
                     <a href="<?= Html::e(Url::to('/groups')) ?>" class="text-xs font-medium text-indigo-600 hover:underline">
@@ -180,7 +186,7 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
             </div>
 
             <!-- Recent Settlements -->
-            <div class="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+            <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
                 <div class="flex items-center justify-between">
                     <h2 class="text-base font-semibold text-slate-900">Recent settlements</h2>
                     <a href="<?= Html::e(Url::to('/settlements')) ?>" class="text-xs font-medium text-indigo-600 hover:underline">
@@ -190,6 +196,20 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
                 <ul data-recent-settlements class="divide-y divide-slate-200 text-sm"></ul>
                 <p data-settlements-empty class="hidden py-6 text-center text-sm text-slate-500">
                     No settlements recorded yet.
+                </p>
+            </div>
+
+            <!-- Personal Fines & Extra Bills -->
+            <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-slate-900">Your fines &amp; extra bills</h2>
+                    <a href="<?= Html::e(Url::to('/groups')) ?>" class="text-xs font-medium text-indigo-600 hover:underline">
+                        View groups
+                    </a>
+                </div>
+                <ul data-recent-individual class="divide-y divide-slate-200 text-sm"></ul>
+                <p data-individual-empty class="hidden py-6 text-center text-sm text-slate-500">
+                    No individual fines or extra bills recorded.
                 </p>
             </div>
         </div>

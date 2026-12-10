@@ -8,6 +8,7 @@ use App\Helpers\Html;
 /** @var array<int, array<string, mixed>> $members */
 /** @var int $currentUserId */
 /** @var int $poolLimitCents */
+/** @var array<int, string> $categories */
 /** @var array<string, string> $errors */
 /** @var array<string, mixed> $old */
 /** @var array<int, int> $participantIds */
@@ -17,6 +18,7 @@ $values = [
     'description'  => (string) ($old['description'] ?? ''),
     'amount'       => (string) ($old['amount'] ?? ''),
     'expense_date' => (string) ($old['expense_date'] ?? date('Y-m-d')),
+    'category'     => (string) ($old['category'] ?? 'other'),
     'paid_by'      => (string) ($old['paid_by'] ?? ''),
 ];
 ?>
@@ -37,8 +39,10 @@ $values = [
     <?php View::partial('partials/expense-form', [
         'action'         => Url::to('/groups/' . $groupId . '/expenses'),
         'submitLabel'    => 'Save expense',
+        'isEdit'         => false,
         'group'          => $group,
         'members'        => $members,
+        'categories'     => $categories ?? ['food', 'electricity', 'gas', 'internet', 'rent', 'transportation', 'maintenance', 'supplies', 'other'],
         'values'         => $values,
         'participantIds' => $participantIds,
         'poolLimitCents' => $poolLimitCents ?? 0,

@@ -8,6 +8,7 @@ use App\Helpers\Html;
 /** @var array<string, mixed> $expense */
 /** @var array<int, array<string, mixed>> $members */
 /** @var int $poolLimitCents */
+/** @var array<int, string> $categories */
 /** @var array<string, string> $errors */
 /** @var array<string, mixed> $old */
 /** @var array<int, int> $participantIds */
@@ -19,6 +20,7 @@ $values = [
     'description'  => (string) ($old['description'] ?? $expense['description']),
     'amount'       => (string) ($old['amount'] ?? $expense['amount']),
     'expense_date' => (string) ($old['expense_date'] ?? $expense['expense_date']),
+    'category'     => (string) ($old['category'] ?? ($expense['category'] ?? 'other')),
     'paid_by'      => array_key_exists('paid_by', $old) ? (string) $old['paid_by'] : $defaultPaidBy,
 ];
 ?>
@@ -39,8 +41,10 @@ $values = [
     <?php View::partial('partials/expense-form', [
         'action'         => Url::to('/groups/' . $groupId . '/expenses/' . $expenseId),
         'submitLabel'    => 'Update expense',
+        'isEdit'         => true,
         'group'          => $group,
         'members'        => $members,
+        'categories'     => $categories ?? ['food', 'electricity', 'gas', 'internet', 'rent', 'transportation', 'maintenance', 'supplies', 'other'],
         'values'         => $values,
         'participantIds' => $participantIds,
         'poolLimitCents' => $poolLimitCents ?? 0,

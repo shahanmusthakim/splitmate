@@ -9,8 +9,10 @@ use App\Helpers\Money;
  *
  * @var string $action
  * @var string $submitLabel
+ * @var bool|null $isEdit
  * @var array<string, mixed> $group
  * @var array<int, array<string, mixed>> $members
+ * @var array<int, string> $categories
  * @var array<string, mixed> $values
  * @var array<int, int> $participantIds
  * @var int $poolLimitCents
@@ -20,6 +22,9 @@ $groupId = (int) $group['id'];
 $currency = (string) ($group['currency_code'] ?? 'USD');
 $poolLimitCents = (int) ($poolLimitCents ?? 0);
 $selectedPaidBy = (string) ($values['paid_by'] ?? '');
+$selectedCategory = (string) ($values['category'] ?? 'other');
+$expenseDateValue = (string) ($values['expense_date'] ?? date('Y-m-d'));
+$categories = $categories ?? ['food', 'electricity', 'gas', 'internet', 'rent', 'transportation', 'maintenance', 'supplies', 'other'];
 
 $inputClass = static function (string $field) use ($errors): string {
     $base = 'mt-1.5 block w-full rounded-lg border text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 ';
@@ -30,6 +35,8 @@ $inputClass = static function (string $field) use ($errors): string {
       action="<?= Html::e($action) ?>"
       data-expense-form
       data-currency="<?= Html::e($currency) ?>"
+      data-eligible-url="<?= Html::e(Url::to('/api/groups/' . $groupId . '/eligible-members')) ?>"
+      data-is-edit="<?= !empty($isEdit) ? '1' : '0' ?>"
       novalidate
       class="grid gap-6 lg:grid-cols-12">
     <?= Html::csrfField() ?>
@@ -101,35 +108,57 @@ $inputClass = static function (string $field) use ($errors): string {
             </div>
         </div>
 
-        <div>
-            <label for="paid_by" class="block text-sm font-medium text-slate-700">
-                Paid from / Paid by <span class="text-xs font-normal text-slate-500">(individual payer optional)</span>
-            </label>
-            <select id="paid_by"
-                    name="paid_by"
-                    data-pool-limit-cents="<?= $poolLimitCents ?>"
-                    aria-invalid="<?= isset($errors['paid_by']) ? 'true' : 'false' ?>"
-                    aria-describedby="paid_by_help paid_by_error"
-                    class="h-10 bg-white px-3 <?= $inputClass('paid_by') ?>">
-                <option value="" <?= $selectedPaidBy === '' ? 'selected' : '' ?>>
-                    Group Balance (Available: <?= Html::e(Money::format($poolLimitCents, $currency)) ?>)
-                </option>
-                <optgroup label="Optional: Paid individually by a member">
-                    <?php foreach ($members as $member): ?>
-                        <?php $mid = (string) (int) $member['user_id']; ?>
-                        <option value="<?= $mid ?>" <?= $selectedPaidBy === $mid ? 'selected' : '' ?>>
-                            <?= Html::e($member['full_name']) ?> (paid out of pocket)
+        <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+                <label for="category" class="block text-sm font-medium text-slate-700">
+                    Category <span class="text-rose-600" aria-hidden="true">*</span>
+                </label>
+                <select id="category"
+                        name="category"
+                        aria-invalid="<?= isset($errors['category']) ? 'true' : 'false' ?>"
+                        aria-describedby="category_error"
+                        class="h-10 bg-white px-3 <?= $inputClass('category') ?>">
+                    <?php foreach ($categories as $cat): ?>
+                        <option value="<?= Html::e($cat) ?>" <?= $selectedCategory === $cat ? 'selected' : '' ?>>
+                            <?= Html::e(ucfirst($cat)) ?>
                         </option>
                     <?php endforeach; ?>
-                </optgroup>
-            </select>
-            <p id="paid_by_help" class="mt-1 text-xs text-slate-500">
-                Default uses the shared Group Balance funded by member deposits. Select a member only if paid out of pocket.
-            </p>
-            <p id="paid_by_error" class="mt-1 text-xs text-rose-700 <?= isset($errors['paid_by']) ? '' : 'hidden' ?>">
-                <?= Html::e($errors['paid_by'] ?? '') ?>
-            </p>
+                </select>
+                <p id="category_error" class="mt-1 text-xs text-rose-700 <?= isset($errors['category']) ? '' : 'hidden' ?>">
+                    <?= Html::e($errors['category'] ?? '') ?>
+                </p>
+            </div>
+
+            <div>
+                <label for="paid_by" class="block text-sm font-medium text-slate-700">
+                    Paid from / Paid by <span class="text-xs font-normal text-slate-500">(optional payer)</span>
+                </label>
+                <select id="paid_by"
+                        name="paid_by"
+                        data-pool-limit-cents="<?= $poolLimitCents ?>"
+                        aria-invalid="<?= isset($errors['paid_by']) ? 'true' : 'false' ?>"
+                        aria-describedby="paid_by_help paid_by_error"
+                        class="h-10 bg-white px-3 <?= $inputClass('paid_by') ?>">
+                    <option value="" <?= $selectedPaidBy === '' ? 'selected' : '' ?>>
+                        Group Balance (Available: <?= Html::e(Money::format($poolLimitCents, $currency)) ?>)
+                    </option>
+                    <optgroup label="Optional: Paid individually by a member">
+                        <?php foreach ($members as $member): ?>
+                            <?php $mid = (string) (int) $member['user_id']; ?>
+                            <option value="<?= $mid ?>" <?= $selectedPaidBy === $mid ? 'selected' : '' ?>>
+                                <?= Html::e($member['full_name']) ?> (paid out of pocket)
+                            </option>
+                        <?php endforeach; ?>
+                    </optgroup>
+                </select>
+                <p id="paid_by_error" class="mt-1 text-xs text-rose-700 <?= isset($errors['paid_by']) ? '' : 'hidden' ?>">
+                    <?= Html::e($errors['paid_by'] ?? '') ?>
+                </p>
+            </div>
         </div>
+        <p id="paid_by_help" class="text-xs text-slate-500">
+            Default uses the shared Group Balance funded by member deposits. Select a member only if paid out of pocket.
+        </p>
 
         <fieldset class="space-y-2.5" aria-describedby="participants_error">
             <div class="flex items-center justify-between">
@@ -137,28 +166,46 @@ $inputClass = static function (string $field) use ($errors): string {
                     Split equally between <span class="text-rose-600" aria-hidden="true">*</span>
                 </legend>
                 <div class="flex gap-3 text-xs">
-                    <button type="button" data-select-all class="font-medium text-indigo-600 hover:underline">Select all</button>
+                    <button type="button" data-select-all class="font-medium text-indigo-600 hover:underline">Select all eligible</button>
                     <button type="button" data-select-none class="font-medium text-slate-500 hover:underline">Clear</button>
                 </div>
             </div>
+
+            <div data-late-joiner-notice class="hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"></div>
 
             <div class="divide-y divide-slate-200 rounded-lg border <?= isset($errors['participants']) ? 'border-rose-500' : 'border-slate-200' ?>">
                 <?php foreach ($members as $member): ?>
                     <?php
                     $mid = (int) $member['user_id'];
-                    $checked = in_array($mid, $participantIds, true);
+                    $effFrom = (string) ($member['effective_from'] ?? '');
+                    $eligibleOnDate = ($effFrom === '' || $effFrom <= $expenseDateValue);
+                    $checked = $eligibleOnDate && in_array($mid, $participantIds, true);
                     ?>
-                    <label class="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-slate-50">
+                    <label data-member-row
+                           data-user-id="<?= $mid ?>"
+                           data-effective-from="<?= Html::e($effFrom) ?>"
+                           class="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-slate-50 <?= $eligibleOnDate ? '' : 'opacity-60' ?>">
                         <span class="flex items-center gap-3 min-w-0">
                             <input type="checkbox"
                                    name="participants[]"
                                    value="<?= $mid ?>"
                                    data-participant-name="<?= Html::e($member['full_name']) ?>"
                                    <?= $checked ? 'checked' : '' ?>
-                                   class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                            <span class="truncate text-sm font-medium text-slate-900"><?= Html::e($member['full_name']) ?></span>
+                                   <?= $eligibleOnDate ? '' : 'disabled' ?>
+                                   class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:cursor-not-allowed">
+                            <span class="min-w-0">
+                                <span class="block truncate text-sm font-medium text-slate-900"><?= Html::e($member['full_name']) ?></span>
+                                <?php if ($effFrom !== ''): ?>
+                                    <span class="block text-[11px] text-slate-400">Effective <?= Html::e($effFrom) ?></span>
+                                <?php endif; ?>
+                            </span>
                         </span>
-                        <span class="shrink-0 text-xs text-slate-500"><?= Html::e($member['email']) ?></span>
+                        <span class="flex items-center gap-2 shrink-0">
+                            <span data-late-joiner-badge class="<?= $eligibleOnDate ? 'hidden' : '' ?> rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                                Joined after date
+                            </span>
+                            <span class="text-xs text-slate-500"><?= Html::e($member['email']) ?></span>
+                        </span>
                     </label>
                 <?php endforeach; ?>
             </div>

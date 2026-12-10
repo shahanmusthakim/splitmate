@@ -56,11 +56,15 @@
     const expenseForm = document.querySelector('form[data-expense-form]');
     if (expenseForm) {
         const currency = expenseForm.getAttribute('data-currency') || 'USD';
+        const eligibleUrl = expenseForm.getAttribute('data-eligible-url') || '';
         const descInput = expenseForm.querySelector('[name="description"]');
         const amountInput = expenseForm.querySelector('[name="amount"]');
         const dateInput = expenseForm.querySelector('[name="expense_date"]');
+        const categoryInput = expenseForm.querySelector('[name="category"]');
         const paidByInput = expenseForm.querySelector('[name="paid_by"]');
         const checkboxes = Array.from(expenseForm.querySelectorAll('input[name="participants[]"]'));
+        const memberRows = Array.from(expenseForm.querySelectorAll('[data-member-row]'));
+        const lateNotice = expenseForm.querySelector('[data-late-joiner-notice]');
         const alertBox = expenseForm.querySelector('[data-form-alert]');
         const submitBtn = expenseForm.querySelector('[data-submit-btn]');
         const spinner = expenseForm.querySelector('[data-spinner]');
@@ -71,7 +75,7 @@
         const previewTotal = expenseForm.querySelector('[data-preview-total]');
 
         function selectedCheckboxes() {
-            return checkboxes.filter((cb) => cb.checked);
+            return checkboxes.filter((cb) => !cb.disabled && cb.checked);
         }
 
         function updatePreview() {
@@ -157,8 +161,70 @@
             return valid;
         }
 
+        function applyEligibility(eligibleIds) {
+            const excludedNames = [];
+            memberRows.forEach((row) => {
+                const uid = parseInt(row.getAttribute('data-user-id') || '0', 10);
+                const cb = row.querySelector('input[name="participants[]"]');
+                const badge = row.querySelector('[data-late-joiner-badge]');
+                const eligible = eligibleIds.has(uid);
+
+                if (cb) {
+                    if (!eligible) {
+                        cb.checked = false;
+                        cb.disabled = true;
+                        excludedNames.push(cb.getAttribute('data-participant-name') || 'Member');
+                    } else {
+                        cb.disabled = false;
+                    }
+                }
+                row.classList.toggle('opacity-60', !eligible);
+                if (badge) badge.classList.toggle('hidden', eligible);
+            });
+
+            if (lateNotice) {
+                if (excludedNames.length > 0) {
+                    lateNotice.textContent = `Late-joiner rule applied: ${excludedNames.join(', ')} joined after this expense date and cannot be charged automatically.`;
+                    lateNotice.classList.remove('hidden');
+                } else {
+                    lateNotice.textContent = '';
+                    lateNotice.classList.add('hidden');
+                }
+            }
+            updatePreview();
+        }
+
+        async function refreshEligibleMembers() {
+            const dateVal = dateInput?.value || '';
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) return;
+
+            const fallbackEligible = () => {
+                const ids = new Set();
+                memberRows.forEach((row) => {
+                    const eff = row.getAttribute('data-effective-from') || '';
+                    if (eff === '' || eff <= dateVal) {
+                        ids.add(parseInt(row.getAttribute('data-user-id') || '0', 10));
+                    }
+                });
+                applyEligibility(ids);
+            };
+
+            if (!eligibleUrl || !window.SplitMate) {
+                fallbackEligible();
+                return;
+            }
+
+            try {
+                const res = await window.SplitMate.request(`${eligibleUrl}?date=${encodeURIComponent(dateVal)}`);
+                const ids = new Set((res.members || []).map((m) => Number(m.user_id)));
+                applyEligibility(ids);
+            } catch (_err) {
+                fallbackEligible();
+            }
+        }
+
         expenseForm.querySelector('[data-select-all]')?.addEventListener('click', () => {
-            checkboxes.forEach((cb) => { cb.checked = true; });
+            checkboxes.forEach((cb) => { if (!cb.disabled) cb.checked = true; });
             updatePreview();
         });
 
@@ -168,11 +234,12 @@
         });
 
         amountInput.addEventListener('input', updatePreview);
+        dateInput?.addEventListener('change', refreshEligibleMembers);
         paidByInput.addEventListener('change', () => {
             if (amountInput.value.trim() !== '') validateAll();
         });
         checkboxes.forEach((cb) => cb.addEventListener('change', updatePreview));
-        updatePreview();
+        refreshEligibleMembers();
 
         if (window.SplitMate) {
             const originalText = submitLabel ? submitLabel.textContent : 'Save';
@@ -193,6 +260,7 @@
                             description: descInput.value.trim(),
                             amount: amountInput.value.trim(),
                             expense_date: dateInput.value,
+                            category: categoryInput ? categoryInput.value : 'other',
                             paid_by: paidByInput.value,
                             participants: selectedCheckboxes().map((cb) => cb.value),
                         }),
@@ -204,6 +272,7 @@
                     setFieldError(descInput, 'description_error', fields.description || '');
                     setFieldError(amountInput, 'amount_error', fields.amount || '');
                     setFieldError(dateInput, 'expense_date_error', fields.expense_date || '');
+                    setFieldError(categoryInput, 'category_error', fields.category || '');
                     setFieldError(paidByInput, 'paid_by_error', fields.paid_by || '');
                     setFieldError(null, 'participants_error', fields.participants || '');
 
@@ -241,7 +310,7 @@
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
             const title = form.getAttribute('data-expense-title') || 'this expense';
-            if (!window.confirm(`Delete "${title}"? All its split records will also be removed.`)) {
+            if (!window.confirm(`Reverse "${title}"? It will be excluded from active balances while preserving audit history and notifying members.`)) {
                 return;
             }
 
@@ -251,21 +320,21 @@
 
             if (btn) {
                 btn.disabled = true;
-                btn.textContent = 'Deleting…';
+                btn.textContent = 'Reversing…';
             }
 
             try {
                 const data = await window.SplitMate.request(form.action, { method: 'POST' });
                 if (row) row.remove();
-                showExpenseStatus(data.message || 'Expense deleted.', false);
+                showExpenseStatus(data.message || 'Expense reversed.', false);
 
                 // Refresh page smoothly if list became empty or count changed so totals update accurately.
                 window.setTimeout(() => window.location.reload(), 600);
             } catch (error) {
-                showExpenseStatus(error.message || 'Could not delete the expense.', true);
+                showExpenseStatus(error.message || 'Could not reverse the expense.', true);
                 if (btn) {
                     btn.disabled = false;
-                    btn.textContent = 'Delete';
+                    btn.textContent = 'Reverse';
                 }
             }
         });

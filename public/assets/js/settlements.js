@@ -9,6 +9,7 @@
     const form = modal.querySelector('form[data-settlement-form]');
     const currency = form?.getAttribute('data-currency') || 'USD';
     const recipientSelect = modal.querySelector('[name="paid_to"]');
+    const paidByInput = modal.querySelector('[name="paid_by"]');
     const amountInput = modal.querySelector('[name="amount"]');
     const dateInput = modal.querySelector('[name="settlement_date"]');
     const amountHelp = document.getElementById('settle_amount_help');
@@ -46,8 +47,10 @@
 
     function selectedOptionMeta() {
         const opt = recipientSelect?.selectedOptions[0];
-        if (!opt) return { maxCents: 0, name: '' };
+        if (!opt) return { fromId: '', fromName: 'Member', maxCents: 0, name: '' };
         return {
+            fromId: opt.getAttribute('data-from-id') || '',
+            fromName: opt.getAttribute('data-from-name') || 'Member',
             maxCents: parseInt(opt.getAttribute('data-max-cents') || '0', 10),
             name: opt.getAttribute('data-name') || 'member',
         };
@@ -68,7 +71,8 @@
     }
 
     function syncRecipient(prefillAmount) {
-        const { maxCents } = selectedOptionMeta();
+        const { fromId, maxCents } = selectedOptionMeta();
+        if (paidByInput && fromId) paidByInput.value = fromId;
         if (amountHelp) amountHelp.textContent = `Max ${formatMoney(maxCents)}`;
         if (prefillAmount && amountInput) {
             amountInput.value = toDecimal(maxCents);
@@ -78,21 +82,29 @@
 
     function updatePreview() {
         if (!previewEl) return;
-        const { maxCents, name } = selectedOptionMeta();
+        const { fromName, maxCents, name } = selectedOptionMeta();
         const cents = parsePositiveCents(amountInput?.value);
 
         if (cents === null || cents > maxCents) {
-            previewEl.textContent = `Enter an amount up to ${formatMoney(maxCents)} to settle with ${name}.`;
+            previewEl.textContent = `Enter an amount up to ${formatMoney(maxCents)} for ${fromName} to pay ${name}.`;
             return;
         }
         const remaining = maxCents - cents;
-        previewEl.textContent = `You pay ${name} ${formatMoney(cents)} · remaining after: ${formatMoney(remaining)}`;
+        previewEl.textContent = `${fromName} pays ${name} ${formatMoney(cents)} · remaining after: ${formatMoney(remaining)}`;
     }
 
-    function openModal(trigger, targetUserId) {
+    function openModal(trigger, targetUserId, fromUserId) {
         lastTrigger = trigger;
         if (targetUserId && recipientSelect) {
-            recipientSelect.value = String(targetUserId);
+            const matchIndex = Array.from(recipientSelect.options).findIndex((opt) => (
+                opt.value === String(targetUserId)
+                && (!fromUserId || opt.getAttribute('data-from-id') === String(fromUserId))
+            ));
+            if (matchIndex >= 0) {
+                recipientSelect.selectedIndex = matchIndex;
+            } else {
+                recipientSelect.value = String(targetUserId);
+            }
         }
         syncRecipient(true);
         setError(amountInput, 'settle_amount_error', '');
@@ -115,7 +127,7 @@
 
     document.querySelectorAll('[data-open-settle]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            openModal(btn, btn.getAttribute('data-settle-to'));
+            openModal(btn, btn.getAttribute('data-settle-to'), btn.getAttribute('data-settle-from'));
         });
     });
 
@@ -168,6 +180,7 @@
                 const data = await window.SplitMate.request(form.action, {
                     method: 'POST',
                     body: JSON.stringify({
+                        paid_by: paidByInput ? paidByInput.value : '',
                         paid_to: recipientSelect.value,
                         amount: amountInput.value.trim(),
                         settlement_date: dateInput.value,
@@ -177,7 +190,7 @@
                 window.location.href = data.redirect;
             } catch (error) {
                 const fields = error.payload?.error?.fields || {};
-                setError(recipientSelect, 'settle_paid_to_error', fields.paid_to || '');
+                setError(recipientSelect, 'settle_paid_to_error', fields.paid_to || fields.paid_by || '');
                 setError(amountInput, 'settle_amount_error', fields.amount || '');
                 setError(dateInput, 'settle_date_error', fields.settlement_date || '');
 

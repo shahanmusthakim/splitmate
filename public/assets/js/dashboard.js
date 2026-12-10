@@ -57,6 +57,8 @@
         root.querySelector('[data-stat="total_paid"]').textContent = stats.total_paid_formatted || '$0.00';
         root.querySelector('[data-stat="you_owe"]').textContent = stats.you_owe_formatted || '$0.00';
         root.querySelector('[data-stat="owed_to_you"]').textContent = stats.owed_to_you_formatted || '$0.00';
+        const indEl = root.querySelector('[data-stat="my_individual"]');
+        if (indEl) indEl.textContent = stats.my_individual_formatted || '$0.00';
 
         const hasGroups = (stats.total_groups ?? 0) > 0;
         noGroupsBanner.classList.toggle('hidden', hasGroups);
@@ -284,6 +286,46 @@
         });
     }
 
+    function renderIndividualExpenses(items) {
+        const list = root.querySelector('[data-recent-individual]');
+        const empty = root.querySelector('[data-individual-empty]');
+        if (!list || !empty) return;
+
+        list.innerHTML = '';
+        empty.classList.toggle('hidden', items.length > 0);
+
+        const typeLabels = { fine: 'Fine', penalty: 'Penalty', extra_bill: 'Extra bill', custom: 'Custom' };
+
+        items.forEach((ie) => {
+            const li = document.createElement('li');
+            li.className = 'flex items-start justify-between gap-3 py-3';
+
+            const left = document.createElement('div');
+            left.className = 'min-w-0';
+
+            const link = document.createElement('a');
+            link.href = `${groupsUrl}/${ie.group_id}`;
+            link.className = 'block truncate font-medium text-slate-900 hover:text-indigo-600 hover:underline';
+            const badge = typeLabels[ie.expense_type] || 'Charge';
+            link.textContent = `${badge}: ${ie.description}`;
+
+            const meta = document.createElement('p');
+            meta.className = 'truncate text-xs text-slate-500';
+            meta.textContent = `${ie.group_name} · ${ie.expense_date}`;
+
+            left.appendChild(link);
+            left.appendChild(meta);
+
+            const amt = document.createElement('span');
+            amt.className = 'shrink-0 font-semibold tabular-nums text-rose-700';
+            amt.textContent = ie.amount_formatted;
+
+            li.appendChild(left);
+            li.appendChild(amt);
+            list.appendChild(li);
+        });
+    }
+
     async function loadDashboard() {
         setState('loading');
         if (refreshBtn) refreshBtn.disabled = true;
@@ -296,6 +338,7 @@
             renderBalances(data.balances || []);
             renderRecentExpenses(data.recent_expenses || []);
             renderRecentSettlements(data.recent_settlements || []);
+            renderIndividualExpenses(data.recent_individual_expenses || []);
             setState('ready');
         } catch (error) {
             setState('error', error.message);

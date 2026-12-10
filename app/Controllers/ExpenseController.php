@@ -13,6 +13,7 @@ use App\Core\View;
 use App\Helpers\JsonResponse;
 use App\Helpers\Money;
 use App\Helpers\Validator;
+use App\Models\Expense;
 use App\Services\DepositService;
 use App\Services\ExpenseService;
 use App\Services\GroupService;
@@ -61,6 +62,7 @@ final class ExpenseController extends BaseController
             'title'           => 'Add expense — ' . $details['group']['name'],
             'group'           => $details['group'],
             'members'         => $members,
+            'categories'      => Expense::CATEGORIES,
             'currentUserId'   => $this->userId(),
             'poolLimitCents'  => $depositsData['summary']['available_cents'],
             'errors'          => Session::pullErrors(),
@@ -111,6 +113,7 @@ final class ExpenseController extends BaseController
             'group'          => $data['group'],
             'expense'        => $data['expense'],
             'members'        => $data['members'],
+            'categories'     => Expense::CATEGORIES,
             'currentUserId'  => $this->userId(),
             'poolLimitCents' => $poolLimitCents,
             'errors'         => Session::pullErrors(),
