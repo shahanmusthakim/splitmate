@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
+use App\Controllers\DepositController;
 use App\Controllers\ExpenseController;
 use App\Controllers\ExportController;
 use App\Controllers\GroupController;
@@ -47,6 +48,10 @@ return static function (Router $router): void {
     $router->post('/groups/{id}/members', [GroupController::class, 'addMember'], $auth);
     $router->post('/groups/{id}/members/{userId}/remove', [GroupController::class, 'removeMember'], $auth);
     $router->post('/groups/{id}/members/{userId}/role', [GroupController::class, 'changeRole'], $auth);
+
+    // Group Deposits (authenticated; admin-only enforced in DepositService)
+    $router->post('/groups/{id}/deposits', [DepositController::class, 'store'], $auth);
+    $router->post('/groups/{id}/deposits/{depositId}/delete', [DepositController::class, 'destroy'], $auth);
 
     // Expenses (authenticated; group membership & permissions enforced in ExpenseService)
     $router->get('/groups/{id}/expenses/create', [ExpenseController::class, 'create'], $auth);

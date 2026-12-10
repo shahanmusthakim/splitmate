@@ -216,8 +216,12 @@
 
             const meta = document.createElement('p');
             meta.className = 'truncate text-xs text-slate-500';
-            const payerLabel = exp.paid_by_me ? 'You' : exp.paid_by_name;
-            meta.textContent = `${exp.group_name} · Paid by ${payerLabel} · ${exp.date_formatted}`;
+            if (exp.is_pool_expense || exp.paid_by === null) {
+                meta.textContent = `${exp.group_name} · Paid from Group Balance · ${exp.date_formatted}`;
+            } else {
+                const payerLabel = exp.paid_by_me ? 'You' : exp.paid_by_name;
+                meta.textContent = `${exp.group_name} · Paid by ${payerLabel} · ${exp.date_formatted}`;
+            }
 
             left.appendChild(link);
             left.appendChild(meta);

@@ -74,8 +74,11 @@ final class BalanceService
                 'user_id'                    => $uid,
                 'full_name'                  => (string) $member['full_name'],
                 'active'                     => true,
+                'deposits_cents'             => 0,
                 'paid_cents'                 => 0,
                 'share_cents'                => 0,
+                'pool_share_cents'           => 0,
+                'pool_balance_cents'         => 0,
                 'settlements_paid_cents'     => 0,
                 'settlements_received_cents' => 0,
                 'net_cents'                  => 0,
@@ -84,20 +87,37 @@ final class BalanceService
 
         $this->loadHistoricalNames($groupId, $people);
 
-        $expenses = $this->fetchExpenses($groupId);
-        $expensePayers = [];
-        foreach ($expenses as $expense) {
-            $expId = (int) $expense['id'];
-            $payerId = (int) $expense['paid_by'];
-            $cents = Money::fromDecimalString((string) $expense['amount']);
-            $expensePayers[$expId] = $payerId;
-            if (isset($people[$payerId])) {
-                $people[$payerId]['paid_cents'] += $cents;
+        $totalDepositsCents = 0;
+        foreach ($this->fetchDeposits($groupId) as $deposit) {
+            $uid = (int) $deposit['user_id'];
+            $cents = Money::fromDecimalString((string) $deposit['amount']);
+            $totalDepositsCents += $cents;
+            if (isset($people[$uid])) {
+                $people[$uid]['deposits_cents'] += $cents;
             }
         }
 
-        // Pairwise ledger tracks net obligations between ordered pairs [a][b]
-        // where positive value in $pairwise[$a][$b] means $a owes $b.
+        $expenses = $this->fetchExpenses($groupId);
+        $expensePayers = [];
+        $poolExpenseIds = [];
+        $totalPoolExpensesCents = 0;
+        foreach ($expenses as $expense) {
+            $expId = (int) $expense['id'];
+            $cents = Money::fromDecimalString((string) $expense['amount']);
+            if ($expense['paid_by'] === null) {
+                $poolExpenseIds[$expId] = true;
+                $totalPoolExpensesCents += $cents;
+            } else {
+                $payerId = (int) $expense['paid_by'];
+                $expensePayers[$expId] = $payerId;
+                if (isset($people[$payerId])) {
+                    $people[$payerId]['paid_cents'] += $cents;
+                }
+            }
+        }
+
+        // Pairwise ledger tracks direct net obligations between ordered pairs [a][b]
+        // from optional individually-paid expenses + confirmed settlements.
         $pairwise = [];
 
         foreach ($this->fetchSplits($groupId) as $split) {
@@ -107,6 +127,9 @@ final class BalanceService
 
             if (isset($people[$participantId])) {
                 $people[$participantId]['share_cents'] += $shareCents;
+                if (isset($poolExpenseIds[$expId])) {
+                    $people[$participantId]['pool_share_cents'] += $shareCents;
+                }
             }
 
             $payerId = $expensePayers[$expId] ?? null;
@@ -131,17 +154,21 @@ final class BalanceService
             $pairwise[$paidBy][$paidTo] = ($pairwise[$paidBy][$paidTo] ?? 0) - $cents;
         }
 
+        $groupBalanceCents = $totalDepositsCents - $totalPoolExpensesCents;
         $netSum = 0;
         foreach ($people as &$person) {
+            $person['pool_balance_cents'] = $person['deposits_cents'] - $person['pool_share_cents'];
             $person['net_cents'] =
-                ($person['paid_cents'] - $person['share_cents'])
+                ($person['deposits_cents'] + $person['paid_cents'] - $person['share_cents'])
                 + ($person['settlements_paid_cents'] - $person['settlements_received_cents']);
             $netSum += $person['net_cents'];
         }
         unset($person);
 
-        if ($netSum !== 0) {
-            throw new LogicException("Group {$groupId} net balance invariant violated (sum = {$netSum} cents).");
+        if ($netSum !== $groupBalanceCents) {
+            throw new LogicException(
+                "Group {$groupId} balance conservation violated (member net sum {$netSum} != pool {$groupBalanceCents})."
+            );
         }
 
         $pairwiseDebts = $this->buildPairwiseDebts($people, $pairwise);
@@ -156,13 +183,17 @@ final class BalanceService
         ));
 
         return [
-            'group'                  => $context['group'],
-            'members'                => array_values($people),
-            'pairwise_debts'         => $pairwiseDebts,
-            'user_owes'              => $userOwes,
-            'owed_to_user'           => $owedToUser,
-            'current_user_net_cents' => $people[$actorId]['net_cents'] ?? 0,
-            'net_sum_cents'          => $netSum,
+            'group'                           => $context['group'],
+            'group_balance_cents'             => $groupBalanceCents,
+            'total_deposits_cents'            => $totalDepositsCents,
+            'total_pool_expenses_cents'       => $totalPoolExpensesCents,
+            'current_user_pool_balance_cents' => $people[$actorId]['pool_balance_cents'] ?? 0,
+            'members'                         => array_values($people),
+            'pairwise_debts'                  => $pairwiseDebts,
+            'user_owes'                       => $userOwes,
+            'owed_to_user'                    => $owedToUser,
+            'current_user_net_cents'          => $people[$actorId]['net_cents'] ?? 0,
+            'net_sum_cents'                   => $netSum,
         ];
     }
 
@@ -181,12 +212,13 @@ final class BalanceService
 
         $lock = $this->lockClause($forUpdate);
 
-        // 1. Expense splits between these two members in this group.
+        // 1. Direct individual expense splits between these two members in this group.
         $splitStmt = $this->db()->prepare(
             "SELECT e.paid_by, es.user_id, es.amount
              FROM expense_splits es
              INNER JOIN expenses e ON e.id = es.expense_id
              WHERE e.group_id = :group_id
+               AND e.paid_by IS NOT NULL
                AND (
                    (e.paid_by = :creditor_a AND es.user_id = :debtor_a)
                    OR
@@ -253,6 +285,15 @@ final class BalanceService
     // ------------------------------------------------------------------
 
     /** @return array<int, array<string, mixed>> */
+    private function fetchDeposits(int $groupId): array
+    {
+        $stmt = $this->db()->prepare('SELECT user_id, amount FROM group_deposits WHERE group_id = :group_id');
+        $stmt->execute(['group_id' => $groupId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /** @return array<int, array<string, mixed>> */
     private function fetchExpenses(int $groupId): array
     {
         $stmt = $this->db()->prepare('SELECT id, paid_by, amount FROM expenses WHERE group_id = :group_id');
@@ -314,8 +355,11 @@ final class BalanceService
                     'user_id'                    => $uid,
                     'full_name'                  => (string) $row['full_name'],
                     'active'                     => false,
+                    'deposits_cents'             => 0,
                     'paid_cents'                 => 0,
                     'share_cents'                => 0,
+                    'pool_share_cents'           => 0,
+                    'pool_balance_cents'         => 0,
                     'settlements_paid_cents'     => 0,
                     'settlements_received_cents' => 0,
                     'net_cents'                  => 0,

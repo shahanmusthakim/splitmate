@@ -84,10 +84,14 @@ final class Validator
             }
         }
 
-        $paidByRaw = (string) ($input['paid_by'] ?? '');
-        $paidBy = ctype_digit($paidByRaw) && (int) $paidByRaw > 0 ? (int) $paidByRaw : null;
-        if ($paidBy === null) {
-            $errors['paid_by'] = 'Please select who paid.';
+        $paidByRaw = trim((string) ($input['paid_by'] ?? ''));
+        $paidBy = null;
+        if ($paidByRaw !== '' && strtolower($paidByRaw) !== 'group' && strtolower($paidByRaw) !== 'pool') {
+            if (ctype_digit($paidByRaw) && (int) $paidByRaw > 0) {
+                $paidBy = (int) $paidByRaw;
+            } else {
+                $errors['paid_by'] = 'Please choose Group Balance or a valid member.';
+            }
         }
 
         $rawParticipants = $input['participants'] ?? [];
@@ -313,6 +317,52 @@ final class Validator
         }
 
         return null;
+    }
+
+    /**
+     * Validate group deposit input (admin-only deposit into group pool).
+     *
+     * @param array<string, mixed> $input
+     * @return array{errors: array<string, string>, user_id: ?int, amount_cents: ?int, deposit_date: string, note: ?string}
+     */
+    public static function validateDeposit(array $input): array
+    {
+        $errors = [];
+
+        $userRaw = trim((string) ($input['user_id'] ?? ''));
+        $userId = ctype_digit($userRaw) && (int) $userRaw > 0 ? (int) $userRaw : null;
+        if ($userId === null) {
+            $errors['user_id'] = 'Please select the member making the deposit.';
+        }
+
+        $amountRaw = $input['amount'] ?? '';
+        $amountCents = Money::parsePositiveCents(is_string($amountRaw) || is_int($amountRaw) ? $amountRaw : '');
+        if ($amountCents === null) {
+            $errors['amount'] = 'Enter a valid amount between 0.01 and 999,999.99 (max 2 decimal places).';
+        }
+
+        $depositDate = trim((string) ($input['deposit_date'] ?? ''));
+        if ($depositDate === '') {
+            $errors['deposit_date'] = 'Deposit date is required.';
+        } else {
+            $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $depositDate);
+            if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $depositDate) {
+                $errors['deposit_date'] = 'Please enter a valid date (YYYY-MM-DD).';
+            }
+        }
+
+        $noteRaw = trim((string) ($input['note'] ?? ''));
+        if (mb_strlen($noteRaw, 'UTF-8') > 255) {
+            $errors['note'] = 'Note must be 255 characters or fewer.';
+        }
+
+        return [
+            'errors'       => $errors,
+            'user_id'      => $userId,
+            'amount_cents' => $amountCents,
+            'deposit_date' => $depositDate,
+            'note'         => $noteRaw !== '' ? $noteRaw : null,
+        ];
     }
 
     /**

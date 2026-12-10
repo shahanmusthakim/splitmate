@@ -94,7 +94,7 @@ CREATE TABLE `group_members` (
 CREATE TABLE `expenses` (
     `id`            INT UNSIGNED    NOT NULL AUTO_INCREMENT,
     `group_id`      INT UNSIGNED    NOT NULL,
-    `paid_by`       INT UNSIGNED    NOT NULL,
+    `paid_by`       INT UNSIGNED    NULL,
     `description`   VARCHAR(255)    NOT NULL,
     `amount`        DECIMAL(10,2)   NOT NULL,
     `expense_date`  DATE            NOT NULL,
@@ -233,4 +233,42 @@ CREATE TABLE `sessions` (
 
     PRIMARY KEY (`id`),
     INDEX `idx_sessions_last_activity` (`last_activity`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 8. GROUP_DEPOSITS
+-- Tracks member deposits into a group's shared balance pool.
+-- ============================================================
+CREATE TABLE `group_deposits` (
+    `id`           INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    `group_id`     INT UNSIGNED  NOT NULL,
+    `user_id`      INT UNSIGNED  NOT NULL,
+    `amount`       DECIMAL(10,2) NOT NULL,
+    `note`         VARCHAR(255)  NULL,
+    `deposit_date` DATE          NOT NULL,
+    `created_by`   INT UNSIGNED  NOT NULL,
+    `created_at`   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (`id`),
+
+    CONSTRAINT `chk_group_deposits_amount_positive`
+        CHECK (`amount` > 0),
+
+    CONSTRAINT `fk_group_deposits_group`
+        FOREIGN KEY (`group_id`) REFERENCES `groups` (`id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT `fk_group_deposits_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+
+    CONSTRAINT `fk_group_deposits_created_by`
+        FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+
+    INDEX `idx_group_deposits_group` (`group_id`),
+    INDEX `idx_group_deposits_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -132,19 +132,23 @@
 
             const selected = selectedCheckboxes();
             const cents = parsePositiveCents(amountInput.value);
+            const poolLimitCents = parseInt(paidByInput.getAttribute('data-pool-limit-cents') || '0', 10);
+            const payingFromPool = paidByInput.value === '';
+
             let amtErr = '';
             if (cents === null) {
                 amtErr = 'Enter a valid amount between 0.01 and 999,999.99 (max 2 decimal places).';
             } else if (selected.length > 0 && cents < selected.length) {
                 amtErr = `Amount must be at least ${formatMoney(selected.length, currency)} to split among ${selected.length} participants.`;
+            } else if (payingFromPool && cents > poolLimitCents) {
+                amtErr = `Amount exceeds available Group Balance (${formatMoney(poolLimitCents, currency)}).`;
             }
             if (!setFieldError(amountInput, 'amount_error', amtErr)) valid = false;
 
             const dateErr = !/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value) ? 'Please enter a valid date.' : '';
             if (!setFieldError(dateInput, 'expense_date_error', dateErr)) valid = false;
 
-            const paidErr = !paidByInput.value ? 'Please select who paid.' : '';
-            if (!setFieldError(paidByInput, 'paid_by_error', paidErr)) valid = false;
+            setFieldError(paidByInput, 'paid_by_error', '');
 
             const partErr = selected.length === 0 ? 'Select at least one participant.' : '';
             setFieldError(null, 'participants_error', partErr);
@@ -164,6 +168,9 @@
         });
 
         amountInput.addEventListener('input', updatePreview);
+        paidByInput.addEventListener('change', () => {
+            if (amountInput.value.trim() !== '') validateAll();
+        });
         checkboxes.forEach((cb) => cb.addEventListener('change', updatePreview));
         updatePreview();
 

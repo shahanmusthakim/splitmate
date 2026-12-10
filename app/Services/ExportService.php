@@ -8,10 +8,11 @@ use App\Helpers\Csv;
 use App\Helpers\Money;
 use App\Models\Expense;
 use App\Models\ExpenseSplit;
+use App\Models\GroupDeposit;
 use App\Models\Settlement;
 
 /**
- * Generates spreadsheet-safe CSV exports of a group's expense and settlement history.
+ * Generates spreadsheet-safe CSV exports of a group's deposit, expense, and settlement history.
  */
 final class ExportService
 {
@@ -19,21 +20,24 @@ final class ExportService
     private Expense $expenses;
     private ExpenseSplit $splits;
     private Settlement $settlements;
+    private GroupDeposit $deposits;
 
     public function __construct(
         ?GroupService $groupService = null,
         ?Expense $expenses = null,
         ?ExpenseSplit $splits = null,
-        ?Settlement $settlements = null
+        ?Settlement $settlements = null,
+        ?GroupDeposit $deposits = null
     ) {
         $this->groupService = $groupService ?? new GroupService();
         $this->expenses = $expenses ?? new Expense();
         $this->splits = $splits ?? new ExpenseSplit();
         $this->settlements = $settlements ?? new Settlement();
+        $this->deposits = $deposits ?? new GroupDeposit();
     }
 
     /**
-     * Export all expenses and settlements in $groupId after verifying active membership.
+     * Export all deposits, expenses, and settlements in $groupId after verifying active membership.
      *
      * @return array{filename: string, content: string, row_count: int}
      */
@@ -47,8 +51,27 @@ final class ExportService
         $expenseIds = array_map(static fn (array $e): int => (int) $e['id'], $expenseRows);
         $splitsByExpense = $this->splits->forExpenses($expenseIds);
         $settlementRows = $this->settlements->allForGroup($groupId);
+        $depositRows = $this->deposits->allForGroup($groupId);
 
         $entries = [];
+
+        foreach ($depositRows as $deposit) {
+            $depositAmount = Money::toDecimal(Money::fromDecimalString((string) $deposit['amount']));
+            $entries[] = [
+                'sort_date' => (string) $deposit['deposit_date'],
+                'sort_type' => 0,
+                'row'       => [
+                    'Deposit',
+                    (string) $deposit['deposit_date'],
+                    (string) (($deposit['note'] ?? '') !== '' ? $deposit['note'] : 'Group pool deposit'),
+                    $depositAmount,
+                    $currency,
+                    (string) $deposit['member_name'],
+                    'Group Balance',
+                    'Deposited',
+                ],
+            ];
+        }
 
         foreach ($expenseRows as $expense) {
             $expId = (int) $expense['id'];
@@ -63,17 +86,18 @@ final class ExportService
                 $itemSplits
             ));
             $amountFormatted = Money::toDecimal(Money::fromDecimalString((string) $expense['amount']));
+            $paidByLabel = $expense['paid_by'] === null ? 'Group Balance' : (string) $expense['paid_by_name'];
 
             $entries[] = [
                 'sort_date' => (string) $expense['expense_date'],
-                'sort_type' => 0,
+                'sort_type' => 1,
                 'row'       => [
                     'Expense',
                     (string) $expense['expense_date'],
                     (string) $expense['description'],
                     $amountFormatted,
                     $currency,
-                    (string) $expense['paid_by_name'],
+                    $paidByLabel,
                     $participantNames,
                     $shareBreakdown,
                 ],
@@ -85,7 +109,7 @@ final class ExportService
             $settlementAmount = Money::toDecimal(Money::fromDecimalString((string) $settlement['amount']));
             $entries[] = [
                 'sort_date' => (string) $settlement['settlement_date'],
-                'sort_type' => 1,
+                'sort_type' => 2,
                 'row'       => [
                     'Settlement',
                     (string) $settlement['settlement_date'],

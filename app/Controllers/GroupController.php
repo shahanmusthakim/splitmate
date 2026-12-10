@@ -11,6 +11,7 @@ use App\Core\Session;
 use App\Core\View;
 use App\Helpers\Validator;
 use App\Services\BalanceService;
+use App\Services\DepositService;
 use App\Services\ExpenseService;
 use App\Services\GroupService;
 use App\Services\SettlementService;
@@ -29,17 +30,20 @@ final class GroupController extends BaseController
     private ExpenseService $expenses;
     private BalanceService $balances;
     private SettlementService $settlements;
+    private DepositService $deposits;
 
     public function __construct(
         ?GroupService $groups = null,
         ?ExpenseService $expenses = null,
         ?BalanceService $balances = null,
-        ?SettlementService $settlements = null
+        ?SettlementService $settlements = null,
+        ?DepositService $deposits = null
     ) {
         $this->groups = $groups ?? new GroupService();
         $this->expenses = $expenses ?? new ExpenseService(null, null, null, $this->groups);
         $this->balances = $balances ?? new BalanceService(null, $this->groups);
         $this->settlements = $settlements ?? new SettlementService(null, null, null, $this->groups, $this->balances);
+        $this->deposits = $deposits ?? new DepositService(null, null, null, $this->groups);
     }
 
     public function index(Request $request): void
@@ -75,9 +79,14 @@ final class GroupController extends BaseController
         $groupId = $this->parseId($id);
         $details = $this->groups->details($groupId, $this->userId());
 
+        $paidByQuery = (string) $request->query('paid_by', '');
+        $paidByFilter = $paidByQuery === 'group'
+            ? 'group'
+            : (ctype_digit($paidByQuery) && (int) $paidByQuery > 0 ? (int) $paidByQuery : null);
+
         $filters = [
             'q'         => trim((string) $request->query('q', '')),
-            'paid_by'   => ctype_digit((string) $request->query('paid_by', '')) ? (int) $request->query('paid_by') : null,
+            'paid_by'   => $paidByFilter,
             'date_from' => Validator::sanitizeDateFilter((string) $request->query('date_from', '')),
             'date_to'   => Validator::sanitizeDateFilter((string) $request->query('date_to', '')),
         ];
@@ -85,6 +94,7 @@ final class GroupController extends BaseController
         $expensesPage = $this->expenses->listForGroup($groupId, $this->userId(), $filters, $page, 8);
         $balancesSummary = $this->balances->groupSummary($groupId, $this->userId());
         $groupSettlements = $this->settlements->listForGroup($groupId, $this->userId());
+        $depositsData = $this->deposits->forGroup($groupId, $this->userId());
         $settlementToken = Session::issueSubmissionToken(SettlementService::TOKEN_SCOPE);
 
         View::render('groups/show', [
@@ -97,6 +107,7 @@ final class GroupController extends BaseController
             'filters'          => $filters,
             'balancesSummary'  => $balancesSummary,
             'groupSettlements' => $groupSettlements,
+            'depositsData'     => $depositsData,
             'settlementToken'  => $settlementToken,
             'errors'           => Session::pullErrors(),
             'old'              => Session::pullOldInput(),

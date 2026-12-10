@@ -10,16 +10,19 @@ use App\Helpers\Money;
 use App\Helpers\Validator;
 use App\Models\Expense;
 use App\Models\ExpenseSplit;
+use App\Models\Group;
+use App\Models\GroupDeposit;
 use App\Models\GroupMember;
 
 /**
  * Expense management business logic, authorization, and transactional splitting.
  *
- * Authorization rules:
+ * Authorization & payment rules:
  *  - Viewing/adding expenses: any active member of the group.
  *  - Editing/deleting an expense: the group admin OR the expense's creator
  *    (provided they are still an active member of the group).
- *  - Payer and all participants must be active members of the target group.
+ *  - Payment source defaults to the shared Group Balance (paid_by = null) and
+ *    rejects expenses exceeding the available pool; an active individual payer is optional.
  */
 final class ExpenseService
 {
@@ -28,19 +31,25 @@ final class ExpenseService
     private GroupMember $members;
     private GroupService $groupService;
     private SplitService $splitter;
+    private GroupDeposit $deposits;
+    private Group $groups;
 
     public function __construct(
         ?Expense $expenses = null,
         ?ExpenseSplit $splits = null,
         ?GroupMember $members = null,
         ?GroupService $groupService = null,
-        ?SplitService $splitter = null
+        ?SplitService $splitter = null,
+        ?GroupDeposit $deposits = null,
+        ?Group $groups = null
     ) {
         $this->expenses = $expenses ?? new Expense();
         $this->splits = $splits ?? new ExpenseSplit();
         $this->members = $members ?? new GroupMember();
-        $this->groupService = $groupService ?? new GroupService(null, $this->members);
+        $this->groups = $groups ?? new Group();
+        $this->groupService = $groupService ?? new GroupService($this->groups, $this->members);
         $this->splitter = $splitter ?? new SplitService();
+        $this->deposits = $deposits ?? new GroupDeposit();
     }
 
     /**
@@ -69,6 +78,8 @@ final class ExpenseService
             $item['splits'] = $itemSplits;
             $item['participant_count'] = count($itemSplits);
             $item['amount_cents'] = Money::fromDecimalString((string) $item['amount']);
+            $item['is_pool_expense'] = $item['paid_by'] === null;
+            $item['paid_by_name'] = $item['paid_by'] === null ? 'Group Balance' : (string) $item['paid_by_name'];
             $item['can_manage'] = $isAdmin || (int) $item['created_by'] === $actorId;
 
             $userShareCents = null;
@@ -111,7 +122,8 @@ final class ExpenseService
      */
     public function create(int $groupId, int $actorId, array $input): array
     {
-        $this->groupService->requireMember($groupId, $actorId);
+        $context = $this->groupService->requireMember($groupId, $actorId);
+        $currency = (string) ($context['group']['currency_code'] ?? 'USD');
 
         $validated = $this->validateAndVerifyMembers($groupId, $input);
         if ($validated['errors'] !== []) {
@@ -121,13 +133,27 @@ final class ExpenseService
         $shares = $this->splitter->splitEqually($validated['amount_cents'], $validated['participant_ids']);
         $amountDecimal = Money::toDecimal($validated['amount_cents']);
 
-        $expenseId = Database::transaction(function () use (
+        $txResult = Database::transaction(function () use (
             $groupId,
             $validated,
             $amountDecimal,
             $actorId,
-            $shares
-        ): int {
+            $shares,
+            $currency
+        ): array {
+            $this->groups->lockRow($groupId);
+
+            if ($validated['paid_by'] === null) {
+                $pool = $this->deposits->poolSummary($groupId, null, true);
+                if ($validated['amount_cents'] > $pool['available_cents']) {
+                    $availableFormatted = Money::format($pool['available_cents'], $currency);
+                    return self::fail(
+                        "Insufficient Group Balance. Available pool balance is {$availableFormatted}.",
+                        ['amount' => "Amount exceeds available Group Balance ({$availableFormatted}). You can ask an admin to record a deposit or choose an individual payer."]
+                    );
+                }
+            }
+
             $expenseId = $this->expenses->create(
                 $groupId,
                 $validated['paid_by'],
@@ -138,11 +164,15 @@ final class ExpenseService
             );
             $this->splits->insertMany($expenseId, $shares);
 
-            return $expenseId;
+            return ['success' => true, 'expense_id' => $expenseId];
         });
 
+        if (empty($txResult['success'])) {
+            return $txResult;
+        }
+
         return self::ok('Expense added and split equally.', [
-            'expense_id' => $expenseId,
+            'expense_id' => $txResult['expense_id'],
             'shares'     => $shares,
         ]);
     }
@@ -155,7 +185,8 @@ final class ExpenseService
      */
     public function update(int $groupId, int $expenseId, int $actorId, array $input): array
     {
-        $this->requireAuthorizedExpense($groupId, $expenseId, $actorId);
+        $context = $this->requireAuthorizedExpense($groupId, $expenseId, $actorId);
+        $currency = (string) ($context['group']['currency_code'] ?? 'USD');
 
         $validated = $this->validateAndVerifyMembers($groupId, $input);
         if ($validated['errors'] !== []) {
@@ -165,7 +196,27 @@ final class ExpenseService
         $shares = $this->splitter->splitEqually($validated['amount_cents'], $validated['participant_ids']);
         $amountDecimal = Money::toDecimal($validated['amount_cents']);
 
-        Database::transaction(function () use ($expenseId, $validated, $amountDecimal, $shares): void {
+        $txResult = Database::transaction(function () use (
+            $groupId,
+            $expenseId,
+            $validated,
+            $amountDecimal,
+            $shares,
+            $currency
+        ): array {
+            $this->groups->lockRow($groupId);
+
+            if ($validated['paid_by'] === null) {
+                $pool = $this->deposits->poolSummary($groupId, $expenseId, true);
+                if ($validated['amount_cents'] > $pool['available_cents']) {
+                    $availableFormatted = Money::format($pool['available_cents'], $currency);
+                    return self::fail(
+                        "Insufficient Group Balance. Available pool balance is {$availableFormatted}.",
+                        ['amount' => "Amount exceeds available Group Balance ({$availableFormatted})."]
+                    );
+                }
+            }
+
             $this->expenses->update(
                 $expenseId,
                 $validated['paid_by'],
@@ -174,7 +225,13 @@ final class ExpenseService
                 $validated['expense_date']
             );
             $this->splits->replaceForExpense($expenseId, $shares);
+
+            return ['success' => true];
         });
+
+        if (empty($txResult['success'])) {
+            return $txResult;
+        }
 
         return self::ok('Expense updated and splits recalculated.', [
             'expense_id' => $expenseId,
@@ -231,7 +288,7 @@ final class ExpenseService
 
     /**
      * @param array<string, mixed> $input
-     * @return array{errors: array<string, string>, description: string, amount_cents: int, expense_date: string, paid_by: int, participant_ids: array<int, int>}
+     * @return array{errors: array<string, string>, description: string, amount_cents: int, expense_date: string, paid_by: ?int, participant_ids: array<int, int>}
      */
     private function validateAndVerifyMembers(int $groupId, array $input): array
     {
@@ -241,9 +298,9 @@ final class ExpenseService
         $activeMembers = $this->members->activeMembers($groupId);
         $activeIds = array_map(static fn (array $m): int => (int) $m['user_id'], $activeMembers);
 
-        $paidBy = $parsed['paid_by'] ?? 0;
-        if (!isset($errors['paid_by']) && !in_array($paidBy, $activeIds, true)) {
-            $errors['paid_by'] = 'The payer must be an active member of this group.';
+        $paidBy = $parsed['paid_by'];
+        if (!isset($errors['paid_by']) && $paidBy !== null && !in_array($paidBy, $activeIds, true)) {
+            $errors['paid_by'] = 'The selected payer must be an active member of this group.';
         }
 
         $participantIds = $parsed['participant_ids'];

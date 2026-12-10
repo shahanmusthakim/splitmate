@@ -44,7 +44,7 @@ Table group_members {
 Table expenses {
     id           int [pk, increment, note: 'Auto-incrementing primary key']
     group_id     int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
-    paid_by      int [not null, ref: > users.id, note: 'FK to users.id — the member who paid']
+    paid_by      int [null, ref: > users.id, note: 'FK to users.id — NULL when paid from Group Balance']
     description  varchar(255) [not null, note: 'What the expense was for']
     amount       decimal(10,2) [not null, note: 'Total expense amount, must be > 0']
     expense_date date [not null, note: 'When the expense occurred']
@@ -90,4 +90,15 @@ Table settlements {
     }
 
     Note: 'Payments between members to settle outstanding debts. Amount must not exceed the outstanding balance.'
+}
+
+Table group_deposits {
+    id           int [pk, increment, note: 'Auto-incrementing primary key']
+    group_id     int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
+    user_id      int [not null, ref: > users.id, note: 'FK to users.id — depositing member']
+    amount       decimal(10,2) [not null, note: 'Positive deposit amount > 0']
+    note         varchar(255) [null, note: 'Optional note']
+    deposit_date date [not null, note: 'Date of deposit']
+    created_by   int [not null, ref: > users.id, note: 'FK to users.id — admin who recorded it']
+    created_at   timestamp [not null, default: `CURRENT_TIMESTAMP`]
 }

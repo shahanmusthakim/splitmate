@@ -27,7 +27,7 @@ final class Expense
 
     public function create(
         int $groupId,
-        int $paidBy,
+        ?int $paidBy,
         string $description,
         string $amountDecimal,
         string $expenseDate,
@@ -55,10 +55,10 @@ final class Expense
         $stmt = $this->db()->prepare(
             'SELECT e.id, e.group_id, e.paid_by, e.description, e.amount, e.expense_date,
                     e.created_by, e.created_at,
-                    payer.full_name AS paid_by_name,
+                    COALESCE(payer.full_name, \'Group Balance\') AS paid_by_name,
                     creator.full_name AS created_by_name
              FROM expenses e
-             INNER JOIN users payer ON payer.id = e.paid_by
+             LEFT JOIN users payer ON payer.id = e.paid_by
              INNER JOIN users creator ON creator.id = e.created_by
              WHERE e.id = :id
              LIMIT 1'
@@ -71,7 +71,7 @@ final class Expense
 
     public function update(
         int $id,
-        int $paidBy,
+        ?int $paidBy,
         string $description,
         string $amountDecimal,
         string $expenseDate
@@ -118,9 +118,15 @@ final class Expense
             $params['q'] = '%' . $escaped . '%';
         }
 
-        if (!empty($filters['paid_by'])) {
+        $paidByFilter = $filters['paid_by'] ?? null;
+        if ($paidByFilter === 'group') {
+            $where[] = 'e.paid_by IS NULL';
+        } elseif (is_int($paidByFilter) && $paidByFilter > 0) {
             $where[] = 'e.paid_by = :paid_by';
-            $params['paid_by'] = (int) $filters['paid_by'];
+            $params['paid_by'] = $paidByFilter;
+        } elseif (is_string($paidByFilter) && ctype_digit($paidByFilter) && (int) $paidByFilter > 0) {
+            $where[] = 'e.paid_by = :paid_by';
+            $params['paid_by'] = (int) $paidByFilter;
         }
 
         if (!empty($filters['date_from'])) {
@@ -153,10 +159,10 @@ final class Expense
         $listStmt = $this->db()->prepare(
             "SELECT e.id, e.group_id, e.paid_by, e.description, e.amount, e.expense_date,
                     e.created_by, e.created_at,
-                    payer.full_name AS paid_by_name,
+                    COALESCE(payer.full_name, 'Group Balance') AS paid_by_name,
                     creator.full_name AS created_by_name
              FROM expenses e
-             INNER JOIN users payer ON payer.id = e.paid_by
+             LEFT JOIN users payer ON payer.id = e.paid_by
              INNER JOIN users creator ON creator.id = e.created_by
              WHERE {$whereSql}
              ORDER BY e.expense_date DESC, e.id DESC
@@ -188,11 +194,12 @@ final class Expense
     public function allForGroup(int $groupId): array
     {
         $stmt = $this->db()->prepare(
-            'SELECT e.id, e.description, e.amount, e.expense_date, payer.full_name AS paid_by_name
+            "SELECT e.id, e.paid_by, e.description, e.amount, e.expense_date,
+                    COALESCE(payer.full_name, 'Group Balance') AS paid_by_name
              FROM expenses e
-             INNER JOIN users payer ON payer.id = e.paid_by
+             LEFT JOIN users payer ON payer.id = e.paid_by
              WHERE e.group_id = :group_id
-             ORDER BY e.expense_date DESC, e.id DESC'
+             ORDER BY e.expense_date DESC, e.id DESC"
         );
         $stmt->execute(['group_id' => $groupId]);
 

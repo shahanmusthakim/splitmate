@@ -115,7 +115,7 @@ final class DashboardTestRunner
             'CREATE TABLE expenses (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 group_id INTEGER NOT NULL,
-                paid_by INTEGER NOT NULL,
+                paid_by INTEGER NULL,
                 description VARCHAR(255) NOT NULL,
                 amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
                 expense_date DATE NOT NULL,
@@ -123,6 +123,21 @@ final class DashboardTestRunner
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE,
                 FOREIGN KEY (paid_by) REFERENCES users(id) ON DELETE RESTRICT,
+                FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
+            )'
+        );
+        $pdo->exec(
+            'CREATE TABLE group_deposits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                group_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
+                note VARCHAR(255) NULL,
+                deposit_date DATE NOT NULL,
+                created_by INTEGER NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
                 FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
             )'
         );

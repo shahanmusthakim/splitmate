@@ -7,6 +7,7 @@ use App\Helpers\Html;
 /** @var array<string, mixed> $group */
 /** @var array<int, array<string, mixed>> $members */
 /** @var int $currentUserId */
+/** @var int $poolLimitCents */
 /** @var array<string, string> $errors */
 /** @var array<string, mixed> $old */
 /** @var array<int, int> $participantIds */
@@ -16,7 +17,7 @@ $values = [
     'description'  => (string) ($old['description'] ?? ''),
     'amount'       => (string) ($old['amount'] ?? ''),
     'expense_date' => (string) ($old['expense_date'] ?? date('Y-m-d')),
-    'paid_by'      => (int) ($old['paid_by'] ?? $currentUserId),
+    'paid_by'      => (string) ($old['paid_by'] ?? ''),
 ];
 ?>
 <section class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-5">
@@ -40,6 +41,7 @@ $values = [
         'members'        => $members,
         'values'         => $values,
         'participantIds' => $participantIds,
+        'poolLimitCents' => $poolLimitCents ?? 0,
         'errors'         => $errors,
     ]); ?>
 </section>

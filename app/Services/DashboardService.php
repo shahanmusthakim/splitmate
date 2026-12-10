@@ -83,30 +83,61 @@ final class DashboardService
         foreach ($activeGroups as $g) {
             $gid = (int) $g['id'];
             $groupMeta[$gid] = [
-                'group_id'          => $gid,
-                'group_name'        => (string) $g['name'],
-                'currency_code'     => (string) $g['currency_code'],
-                'total_spent_cents' => 0,
-                'user_share_cents'  => 0,
-                'user_paid_cents'   => 0,
+                'group_id'           => $gid,
+                'group_name'         => (string) $g['name'],
+                'currency_code'      => (string) $g['currency_code'],
+                'total_spent_cents'  => 0,
+                'user_share_cents'   => 0,
+                'user_paid_cents'    => 0,
+                'deposits_cents'     => 0,
+                'pool_balance_cents' => 0,
             ];
         }
 
         $activeMembersByGroup = $this->fetchActiveMembersByGroup($groupIds);
         $memberNames = $this->fetchMemberNames($groupIds);
 
-        // 1. Process expenses in user's active groups
+        // 0. Process deposits into group pool balances
         $totalPaidCents = 0;
+        $poolNetByGroup = []; // [group_id => [user_id => net pool contribution minus pool shares]]
+        foreach ($this->fetchGroupDeposits($groupIds) as $dep) {
+            $gid = (int) $dep['group_id'];
+            $uid = (int) $dep['user_id'];
+            $cents = Money::fromDecimalString((string) $dep['amount']);
+            $ym = substr((string) $dep['deposit_date'], 0, 7);
+
+            $groupMeta[$gid]['deposits_cents'] += $cents;
+            $groupMeta[$gid]['pool_balance_cents'] += $cents;
+            $poolNetByGroup[$gid][$uid] = ($poolNetByGroup[$gid][$uid] ?? 0) + $cents;
+
+            if ($uid === $userId) {
+                $totalPaidCents += $cents;
+                $groupMeta[$gid]['user_paid_cents'] += $cents;
+                if (isset($monthlySeries[$ym])) {
+                    $monthlySeries[$ym]['paid_cents'] += $cents;
+                }
+            }
+        }
+
+        // 1. Process expenses in user's active groups
         $expensePayers = []; // [expense_id => ['group_id' => int, 'paid_by' => int]]
+        $poolExpenseIds = []; // [expense_id => int group_id]
         foreach ($this->fetchGroupExpenses($groupIds) as $exp) {
             $expId = (int) $exp['id'];
             $gid = (int) $exp['group_id'];
-            $payerId = (int) $exp['paid_by'];
             $cents = Money::fromDecimalString((string) $exp['amount']);
             $ym = substr((string) $exp['expense_date'], 0, 7);
 
-            $expensePayers[$expId] = ['group_id' => $gid, 'paid_by' => $payerId];
             $groupMeta[$gid]['total_spent_cents'] += $cents;
+
+            if ($exp['paid_by'] === null) {
+                $poolExpenseIds[$expId] = $gid;
+                $groupMeta[$gid]['pool_balance_cents'] -= $cents;
+                continue;
+            }
+
+            $payerId = (int) $exp['paid_by'];
+            $expensePayers[$expId] = ['group_id' => $gid, 'paid_by' => $payerId];
 
             if ($payerId === $userId) {
                 $totalPaidCents += $cents;
@@ -117,13 +148,26 @@ final class DashboardService
             }
         }
 
-        // 2. Process splits: track monthly shares, group shares, and pairwise debts per group
+        // 2. Process splits: track monthly shares, group shares, pool usage, and direct pairwise debts
         $pairwiseByGroup = []; // [group_id => [a => [b => cents]]]
         foreach ($this->fetchGroupSplits($groupIds) as $split) {
             $expId = (int) $split['expense_id'];
             $participantId = (int) $split['user_id'];
             $shareCents = Money::fromDecimalString((string) $split['amount']);
             $ym = substr((string) $split['expense_date'], 0, 7);
+
+            if (isset($poolExpenseIds[$expId])) {
+                $gid = $poolExpenseIds[$expId];
+                $poolNetByGroup[$gid][$participantId] = ($poolNetByGroup[$gid][$participantId] ?? 0) - $shareCents;
+
+                if ($participantId === $userId) {
+                    $groupMeta[$gid]['user_share_cents'] += $shareCents;
+                    if (isset($monthlySeries[$ym])) {
+                        $monthlySeries[$ym]['share_cents'] += $shareCents;
+                    }
+                }
+                continue;
+            }
 
             if (!isset($expensePayers[$expId])) {
                 continue;
@@ -206,6 +250,23 @@ final class DashboardService
                         'amount_formatted' => Money::format($owedAmount, $groupMeta[$gid]['currency_code']),
                     ];
                 }
+            }
+
+            $myPoolNet = $poolNetByGroup[$gid][$userId] ?? 0;
+            if ($myPoolNet < 0) {
+                $owedPool = -$myPoolNet;
+                $youOweCents += $owedPool;
+                $balanceItems[] = [
+                    'group_id'         => $gid,
+                    'group_name'       => $groupMeta[$gid]['group_name'],
+                    'currency_code'    => $groupMeta[$gid]['currency_code'],
+                    'other_user_id'    => 0,
+                    'other_name'       => 'Group Balance',
+                    'direction'        => 'you_owe',
+                    'is_pool'          => true,
+                    'amount_cents'     => $owedPool,
+                    'amount_formatted' => Money::format($owedPool, $groupMeta[$gid]['currency_code']),
+                ];
             }
         }
 
@@ -316,6 +377,23 @@ final class DashboardService
      * @param array<int, int> $groupIds
      * @return array<int, array<string, mixed>>
      */
+    private function fetchGroupDeposits(array $groupIds): array
+    {
+        $placeholders = implode(',', array_fill(0, count($groupIds), '?'));
+        $stmt = $this->db()->prepare(
+            "SELECT group_id, user_id, amount, deposit_date
+             FROM group_deposits
+             WHERE group_id IN ({$placeholders})"
+        );
+        $stmt->execute($groupIds);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * @param array<int, int> $groupIds
+     * @return array<int, array<string, mixed>>
+     */
     private function fetchGroupExpenses(array $groupIds): array
     {
         $placeholders = implode(',', array_fill(0, count($groupIds), '?'));
@@ -377,11 +455,11 @@ final class DashboardService
         $stmt = $this->db()->prepare(
             "SELECT e.id, e.group_id, e.paid_by, e.description, e.amount, e.expense_date,
                     g.name AS group_name, g.currency_code,
-                    payer.full_name AS paid_by_name,
+                    COALESCE(payer.full_name, 'Group Balance') AS paid_by_name,
                     my_split.amount AS my_share_amount
              FROM expenses e
              INNER JOIN `groups` g ON g.id = e.group_id
-             INNER JOIN users payer ON payer.id = e.paid_by
+             LEFT JOIN users payer ON payer.id = e.paid_by
              LEFT JOIN expense_splits my_split
                     ON my_split.expense_id = e.id AND my_split.user_id = ?
              WHERE e.group_id IN ({$placeholders})
@@ -404,6 +482,7 @@ final class DashboardService
                 ? Money::fromDecimalString((string) $row['my_share_amount'])
                 : null;
             $currency = (string) $row['currency_code'];
+            $paidBy = $row['paid_by'] !== null ? (int) $row['paid_by'] : null;
 
             $rows[] = [
                 'id'                   => (int) $row['id'],
@@ -412,9 +491,10 @@ final class DashboardService
                 'description'          => (string) $row['description'],
                 'expense_date'         => (string) $row['expense_date'],
                 'date_formatted'       => date('M j, Y', strtotime((string) $row['expense_date']) ?: 0),
-                'paid_by'              => (int) $row['paid_by'],
-                'paid_by_me'           => (int) $row['paid_by'] === $userId,
-                'paid_by_name'         => (string) $row['paid_by_name'],
+                'paid_by'              => $paidBy,
+                'paid_by_me'           => $paidBy !== null && $paidBy === $userId,
+                'is_pool_expense'      => $paidBy === null,
+                'paid_by_name'         => $paidBy === null ? 'Group Balance' : (string) $row['paid_by_name'],
                 'amount_cents'         => $amtCents,
                 'amount_formatted'     => Money::format($amtCents, $currency),
                 'user_share_cents'     => $shareCents,

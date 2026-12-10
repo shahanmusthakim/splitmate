@@ -13,6 +13,7 @@ use App\Core\View;
 use App\Helpers\JsonResponse;
 use App\Helpers\Money;
 use App\Helpers\Validator;
+use App\Services\DepositService;
 use App\Services\ExpenseService;
 use App\Services\GroupService;
 
@@ -25,17 +26,23 @@ final class ExpenseController extends BaseController
 
     private ExpenseService $expenses;
     private GroupService $groups;
+    private DepositService $deposits;
 
-    public function __construct(?ExpenseService $expenses = null, ?GroupService $groups = null)
-    {
+    public function __construct(
+        ?ExpenseService $expenses = null,
+        ?GroupService $groups = null,
+        ?DepositService $deposits = null
+    ) {
         $this->expenses = $expenses ?? new ExpenseService();
         $this->groups = $groups ?? new GroupService();
+        $this->deposits = $deposits ?? new DepositService(null, null, null, $this->groups);
     }
 
     public function create(Request $request, string $id): void
     {
         $groupId = $this->parseId($id, 'This group could not be found.');
         $details = $this->groups->details($groupId, $this->userId());
+        $depositsData = $this->deposits->forGroup($groupId, $this->userId());
 
         $old = Session::pullOldInput();
         $members = $details['members'];
@@ -46,6 +53,7 @@ final class ExpenseController extends BaseController
             'group'           => $details['group'],
             'members'         => $members,
             'currentUserId'   => $this->userId(),
+            'poolLimitCents'  => $depositsData['summary']['available_cents'],
             'errors'          => Session::pullErrors(),
             'old'             => $old,
             'participantIds'  => $this->resolveSelectedParticipants($old, $defaultParticipants),
@@ -82,6 +90,11 @@ final class ExpenseController extends BaseController
         $expId = $this->parseId($expenseId, 'This expense could not be found.');
 
         $data = $this->expenses->getForEdit($groupId, $expId, $this->userId());
+        $depositsData = $this->deposits->forGroup($groupId, $this->userId());
+        $poolLimitCents = $depositsData['summary']['available_cents'];
+        if ($data['expense']['paid_by'] === null) {
+            $poolLimitCents += Money::fromDecimalString((string) $data['expense']['amount']);
+        }
         $old = Session::pullOldInput();
 
         View::render('expenses/edit', [
@@ -90,6 +103,7 @@ final class ExpenseController extends BaseController
             'expense'        => $data['expense'],
             'members'        => $data['members'],
             'currentUserId'  => $this->userId(),
+            'poolLimitCents' => $poolLimitCents,
             'errors'         => Session::pullErrors(),
             'old'            => $old,
             'participantIds' => $this->resolveSelectedParticipants($old, $data['participant_ids']),
@@ -142,9 +156,14 @@ final class ExpenseController extends BaseController
     public function apiList(Request $request, string $id): void
     {
         $groupId = $this->parseId($id, 'This group could not be found.');
+        $paidByQuery = (string) $request->query('paid_by', '');
+        $paidByFilter = $paidByQuery === 'group'
+            ? 'group'
+            : (ctype_digit($paidByQuery) && (int) $paidByQuery > 0 ? (int) $paidByQuery : null);
+
         $filters = [
             'q'         => (string) $request->query('q', ''),
-            'paid_by'   => ctype_digit((string) $request->query('paid_by', '')) ? (int) $request->query('paid_by') : null,
+            'paid_by'   => $paidByFilter,
             'date_from' => Validator::sanitizeDateFilter((string) $request->query('date_from', '')),
             'date_to'   => Validator::sanitizeDateFilter((string) $request->query('date_to', '')),
         ];

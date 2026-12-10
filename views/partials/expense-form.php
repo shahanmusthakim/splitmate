@@ -2,6 +2,7 @@
 
 use App\Core\Url;
 use App\Helpers\Html;
+use App\Helpers\Money;
 
 /**
  * Shared two-column expense form with live equal-split preview.
@@ -12,10 +13,13 @@ use App\Helpers\Html;
  * @var array<int, array<string, mixed>> $members
  * @var array<string, mixed> $values
  * @var array<int, int> $participantIds
+ * @var int $poolLimitCents
  * @var array<string, string> $errors
  */
 $groupId = (int) $group['id'];
 $currency = (string) ($group['currency_code'] ?? 'USD');
+$poolLimitCents = (int) ($poolLimitCents ?? 0);
+$selectedPaidBy = (string) ($values['paid_by'] ?? '');
 
 $inputClass = static function (string $field) use ($errors): string {
     $base = 'mt-1.5 block w-full rounded-lg border text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 ';
@@ -99,21 +103,29 @@ $inputClass = static function (string $field) use ($errors): string {
 
         <div>
             <label for="paid_by" class="block text-sm font-medium text-slate-700">
-                Paid by <span class="text-rose-600" aria-hidden="true">*</span>
+                Paid from / Paid by <span class="text-xs font-normal text-slate-500">(individual payer optional)</span>
             </label>
             <select id="paid_by"
                     name="paid_by"
-                    required
+                    data-pool-limit-cents="<?= $poolLimitCents ?>"
                     aria-invalid="<?= isset($errors['paid_by']) ? 'true' : 'false' ?>"
-                    aria-describedby="paid_by_error"
+                    aria-describedby="paid_by_help paid_by_error"
                     class="h-10 bg-white px-3 <?= $inputClass('paid_by') ?>">
-                <?php foreach ($members as $member): ?>
-                    <?php $mid = (int) $member['user_id']; ?>
-                    <option value="<?= $mid ?>" <?= $mid === (int) ($values['paid_by'] ?? 0) ? 'selected' : '' ?>>
-                        <?= Html::e($member['full_name']) ?>
-                    </option>
-                <?php endforeach; ?>
+                <option value="" <?= $selectedPaidBy === '' ? 'selected' : '' ?>>
+                    Group Balance (Available: <?= Html::e(Money::format($poolLimitCents, $currency)) ?>)
+                </option>
+                <optgroup label="Optional: Paid individually by a member">
+                    <?php foreach ($members as $member): ?>
+                        <?php $mid = (string) (int) $member['user_id']; ?>
+                        <option value="<?= $mid ?>" <?= $selectedPaidBy === $mid ? 'selected' : '' ?>>
+                            <?= Html::e($member['full_name']) ?> (paid out of pocket)
+                        </option>
+                    <?php endforeach; ?>
+                </optgroup>
             </select>
+            <p id="paid_by_help" class="mt-1 text-xs text-slate-500">
+                Default uses the shared Group Balance funded by member deposits. Select a member only if paid out of pocket.
+            </p>
             <p id="paid_by_error" class="mt-1 text-xs text-rose-700 <?= isset($errors['paid_by']) ? '' : 'hidden' ?>">
                 <?= Html::e($errors['paid_by'] ?? '') ?>
             </p>

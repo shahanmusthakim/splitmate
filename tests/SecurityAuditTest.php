@@ -98,8 +98,9 @@ final class SecurityAuditTestRunner
         $pdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT, email TEXT UNIQUE, password_hash TEXT, created_at TEXT, updated_at TEXT)');
         $pdo->exec('CREATE TABLE `groups` (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT, created_by INTEGER, currency_code TEXT, created_at TEXT)');
         $pdo->exec('CREATE TABLE group_members (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, user_id INTEGER, role TEXT, status TEXT, joined_at TEXT)');
-        $pdo->exec('CREATE TABLE expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, paid_by INTEGER, description TEXT, amount DECIMAL(10,2), expense_date DATE, created_by INTEGER, created_at TEXT)');
+        $pdo->exec('CREATE TABLE expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, paid_by INTEGER NULL, description TEXT, amount DECIMAL(10,2), expense_date DATE, created_by INTEGER, created_at TEXT)');
         $pdo->exec('CREATE TABLE expense_splits (id INTEGER PRIMARY KEY AUTOINCREMENT, expense_id INTEGER, user_id INTEGER, amount DECIMAL(10,2))');
+        $pdo->exec('CREATE TABLE group_deposits (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER, user_id INTEGER, amount DECIMAL(10,2), note TEXT, deposit_date DATE, created_by INTEGER, created_at TEXT)');
 
         Database::setConnection($pdo);
         $alice = (new User($pdo))->create('Alice', 'alice@example.com', password_hash('Secret123', PASSWORD_DEFAULT));
