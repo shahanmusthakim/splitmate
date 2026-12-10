@@ -54,4 +54,23 @@ final class DashboardController extends BaseController
 
         JsonResponse::success($summary);
     }
+
+    public function apiGroupDashboard(Request $request, string $id): void
+    {
+        $userId = Auth::id();
+        if ($userId === null) {
+            throw new HttpException(401);
+        }
+
+        if (!ctype_digit($id) || (int) $id < 1) {
+            throw new HttpException(404, 'This group could not be found.');
+        }
+
+        $periodRaw = trim((string) $request->query('period_id', ''));
+        $periodId = ($periodRaw !== '' && ctype_digit($periodRaw) && (int) $periodRaw > 0) ? (int) $periodRaw : null;
+
+        $data = $this->dashboard->groupDashboard((int) $id, $userId, $periodId);
+
+        JsonResponse::success($data);
+    }
 }

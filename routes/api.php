@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Controllers\AuditController;
 use App\Controllers\DashboardController;
 use App\Controllers\ExpenseController;
 use App\Controllers\FinancialPeriodController;
@@ -19,6 +20,8 @@ use App\Middleware\AuthMiddleware;
 return static function (Router $router): void {
     $router->get('/api/health', [HomeController::class, 'health']);
     $router->get('/api/dashboard', [DashboardController::class, 'apiSummary'], [AuthMiddleware::class]);
+    $router->get('/api/groups/{id}/dashboard', [DashboardController::class, 'apiGroupDashboard'], [AuthMiddleware::class]);
+    $router->get('/api/groups/{id}/audit-logs', [AuditController::class, 'apiIndex'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/expenses', [ExpenseController::class, 'apiList'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/eligible-members', [ExpenseController::class, 'apiEligibleMembers'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/individual-expenses', [IndividualExpenseController::class, 'apiList'], [AuthMiddleware::class]);
