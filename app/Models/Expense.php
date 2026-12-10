@@ -112,9 +112,9 @@ final class Expense
 
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
-            // Escape LIKE wildcards so literal % or _ in search terms behave safely.
-            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q);
-            $where[] = "e.description LIKE :q ESCAPE '\\'";
+            // Use '!' as LIKE escape character so MariaDB, MySQL, and SQLite treat literals identically.
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q);
+            $where[] = "e.description LIKE :q ESCAPE '!'";
             $params['q'] = '%' . $escaped . '%';
         }
 
