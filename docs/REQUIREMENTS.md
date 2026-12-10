@@ -41,30 +41,30 @@ When groups of people — roommates, university students, travel companions, or 
 | **Guest** | Unauthenticated visitor. Can only view the landing page, register, or log in. |
 | **Registered User** | Authenticated user. Can create groups, view their own groups, and manage their profile. |
 
-### 3.2 Group-Level Roles
+### 3.2 Group-Level Roles (Updated for Fund Management System)
 
 | Role | Assigned By | Permissions |
 |---|---|---|
-| **Group Admin** | System (auto-assigned to creator) | All member permissions, plus: add members, remove members, edit group details, delete group |
-| **Group Member** | Group Admin (adds them) | View group expenses, add new expenses, view balances, record settlements for debts they owe or are owed |
+| **Group Admin** | System (auto-assigned to creator) or promoted by Admin | Full financial & group governance: record/edit/reverse deposits, group expenses, and individual charges; record settlements; open/close/publish monthly periods; close/reopen group; manage members and roles |
+| **Group Member** | Group Admin | **Strictly read-only financial access:** view shared Group Balance, total deposits/expenses, group expense & deposit history, monthly financial reports, notifications, CSV export, and their own individual fines/extra bills; receive notifications on updates |
 
 ### 3.3 Permission Matrix
 
 | Action | Guest | Registered User (non-member) | Group Member | Group Admin |
 |---|---|---|---|---|
-| Register | ✅ | — | — | — |
-| Log in / Log out | ✅ | ✅ | ✅ | ✅ |
-| View landing page | ✅ | ✅ | ✅ | ✅ |
+| Register / Log in / Log out | ✅ | ✅ | ✅ | ✅ |
 | Create a group | ❌ | ✅ | ✅ | ✅ |
-| View group details | ❌ | ❌ | ✅ | ✅ |
-| View group expenses | ❌ | ❌ | ✅ | ✅ |
-| Add an expense | ❌ | ❌ | ✅ | ✅ |
-| View balances | ❌ | ❌ | ✅ | ✅ |
-| Record a settlement | ❌ | ❌ | ✅ | ✅ |
-| Add members to group | ❌ | ❌ | ❌ | ✅ |
-| Remove members from group | ❌ | ❌ | ❌ | ✅ |
-| Edit group details | ❌ | ❌ | ❌ | ✅ |
-| Delete group | ❌ | ❌ | ❌ | ✅ |
+| View group dashboard, deposits, expenses & balances | ❌ | ❌ | ✅ | ✅ |
+| View monthly financial reports | ❌ | ❌ | ✅ *(private fines masked)* | ✅ |
+| View own individual charges / fines | ❌ | ❌ | ✅ | ✅ |
+| View another member's individual fines | ❌ | ❌ | ❌ | ✅ |
+| Record / edit / reverse deposits | ❌ | ❌ | ❌ *(403)* | ✅ |
+| Record / edit / reverse group expenses | ❌ | ❌ | ❌ *(403)* | ✅ |
+| Record / edit / reverse individual charges | ❌ | ❌ | ❌ *(403)* | ✅ |
+| Record settlement | ❌ | ❌ | ❌ *(403)* | ✅ |
+| Open / close / publish financial periods | ❌ | ❌ | ❌ *(403)* | ✅ |
+| Close / reopen / edit / delete group or manage members | ❌ | ❌ | ❌ *(403)* | ✅ |
+| Export group CSV archive | ❌ | ❌ | ✅ *(private fines masked)* | ✅ |
 | Edit own profile | ❌ | ✅ | ✅ | ✅ |
 
 ---
@@ -104,20 +104,20 @@ The system shall allow the group admin to remove a member from the group. The ad
 ### FR-11: View Group Members
 The system shall display all members of a group to any group member.
 
-### FR-12: Add Expense
-The system shall allow a group member to record an expense by providing a description, the total amount, the member who paid, and the participants who share the cost.
+### FR-12: Add Group Expense (Admin Only)
+The system shall allow an authorized Group Admin to record a group expense specifying category, description, positive amount, expense date, source (`Group Balance` or optional individual member payer), and eligible participants on that date.
 
 ### FR-13: Equal Splitting
-The system shall split each expense equally among the selected participants and store the per-person share using exact decimal arithmetic.
+The system shall split each expense equally among the selected eligible participants and store the per-person share using exact integer-cent arithmetic (`DECIMAL(10,2)`).
 
 ### FR-14: View Expenses
-The system shall display all expenses for a group, including the description, amount, payer, participants, per-person share, and date.
+The system shall display all active expenses for a group, including category, period tag, description, amount, source (`Group Balance` or payer), eligible participants, per-person share, and date.
 
 ### FR-15: View Balances
-The system shall calculate and display the net balance between every pair of members in a group, showing who owes whom and how much.
+The system shall calculate and display the shared Group Balance (`Total Deposits - Total Group Expenses`), available pool balance, member net balances, and pairwise obligations.
 
-### FR-16: Record Settlement
-The system shall allow a group member to record a payment they made to settle a debt with another member. The settlement amount must not exceed the outstanding balance.
+### FR-16: Record Settlement (Admin Only)
+The system shall allow an authorized Group Admin to record a confirmed settlement between active group members not exceeding the current pairwise balance.
 
 ### FR-17: View Settlements
 The system shall display all settlements recorded in a group.
@@ -553,3 +553,28 @@ When a group is deleted, all associated data is removed: memberships, expenses, 
 - **Given** a user is not a member of Group X,
   **when** they attempt to access any Group X endpoint (view, add expense, settle),
   **then** the server returns HTTP 403 regardless of how the request was made.
+
+---
+
+## 9. Major Upgrade Requirements (Group Deposit, Fund Management & Period Rules)
+
+### 9.1 Group Types & Read-Only Closure (`FR-21`)
+- Every group must specify `group_type` (`one_time` for tours/picnics/events or `monthly` for hostels/messes/shared apartments) and `start_date` (plus optional `end_date`).
+- Group Admins may close finished groups (`status = 'closed'`), blocking all financial mutations and membership edits (`HTTP 409`) until explicitly reopened.
+
+### 9.2 Member Deposit Management (`FR-22`)
+- Group Admins record member deposits (`group_deposits`) with member, positive `DECIMAL(10,2)` amount, `deposit_date`, resolved `financial_period_id`, optional `payment_method`, and optional note.
+- Editing or soft-reversing deposits cannot overdraw funds already spent from Group Balance, writes an `audit_logs` entry, and dispatches a transactional notification to the affected member.
+
+### 9.3 Individual Expenses, Fines & Extra Bills (`FR-23`)
+- Group Admins can record, edit, and reverse targeted single-member charges (`fine`, `penalty`, `extra_bill`, `custom`) in `individual_expenses`.
+- Individual charges never split across other members, never deduct from shared Group Balance, preserve audit history, notify only the targeted member, and are hidden from other non-admin members across UI views, JSON APIs, audit logs, monthly reports, and CSV exports.
+
+### 9.4 Late-Joining Member Rule & Partial-Month Billing (`FR-24`)
+- Member join and removal dates are stored chronologically in `membership_history` (`effective_from`, `effective_to`).
+- Any expense dated prior to a member's `effective_from` excludes them automatically (`ExpenseService::create/update` & `/api/groups/{id}/eligible-members`). Late joiners are never automatically billed for earlier expenses; agreed catch-up amounts are entered separately as explicit deposits or individual charges.
+- Monthly reports (`FinancialPeriodService::report`) compute `is_partial_month` (`first_from > period_start OR last_to < period_end`) so partial-month members are clearly flagged and never assumed liable for a full month's costs.
+
+### 9.5 Financial Dashboards, Soft-Reversal & Transactional Notifications (`FR-25`)
+- Shared Group Balance equals `SUM(active group_deposits.amount) - SUM(active group expenses.amount)`; `reversed` records are excluded from balances and dashboards while preserved permanently in SQL and `audit_logs`.
+- Financial writes insert user-targeted notifications into `notifications` inside the same database transaction (`Database::transaction()`), surfacing unread counts in the header bell popover and `/notifications` inbox.

@@ -9,12 +9,12 @@
 
 ## 1. Overview
 
-SplitMate uses a normalized relational database with six tables. The design prioritizes:
+SplitMate uses a normalized relational database with **13 InnoDB tables** (upgraded cleanly from the initial 6-table schema via [database/migrate.php](file:///c:/xampp/htdocs/SplitMate/database/migrate.php)). The design prioritizes:
 
-- **Data integrity** — foreign keys, unique constraints, and CHECK constraints.
-- **Financial precision** — `DECIMAL(10,2)` for all monetary values, never `FLOAT` or `DOUBLE`.
-- **Safe deletion** — `RESTRICT` on user references to preserve financial history; `CASCADE` on group deletion per BR-09.
-- **Calculated balances** — no stored balance column; balances are computed from `expense_splits` and `settlements`.
+- **Data integrity** — foreign keys, unique constraints, and `CHECK` constraints across all monetary and date columns.
+- **Financial precision** — `DECIMAL(10,2)` (plus integer cents in PHP services) for all monetary values, never `FLOAT` or `DOUBLE`.
+- **Non-destructive history & auditability** — `RESTRICT` on user references, soft-reversals (`status = 'reversed'`) for deposits/expenses/individual bills, `membership_history` stints, and `audit_logs` before/after JSON snapshots.
+- **Calculated balances** — no stored balance column; shared balances (`Total Deposits - Total Group Expenses`) and member net debts are computed directly from active deposits, expenses, splits, and confirmed settlements.
 
 ---
 
@@ -505,7 +505,22 @@ This applies to all JOIN clauses, INSERT statements, and any query that referenc
 
 | File | Description |
 |---|---|
-| `database/schema.sql` | Complete SQL DDL with constraints, indexes, and foreign keys |
-| `database/seed.sql` | Realistic demo data with 4 users, 2 groups, 7 expenses, and 2 settlements |
-| `database/schema.dbml` | DBML file for visualization at [dbdiagram.io](https://dbdiagram.io) |
-| `docs/DATABASE_DESIGN.md` | This document |
+| `database/schema.sql` | Complete 13-table MySQL/MariaDB InnoDB DDL with constraints, indexes, and foreign keys |
+| `database/seed.sql` | Realistic demo data with users, groups, expenses, and settlements |
+| `database/schema.dbml` | DBML specification covering all tables for [dbdiagram.io](https://dbdiagram.io) |
+| `database/migrate.php` | Idempotent `INFORMATION_SCHEMA` migration script preserving and backfilling existing data |
+| `database/migrations/` | Versioned SQL upgrade scripts (`2026_12_10_group_deposits.sql`, `2026_12_10_major_upgrade.sql`) |
+| `docs/DATABASE_DESIGN.md` | This document (see also Section 3 of `docs/TECHNICAL_DOCUMENTATION.md` for full column reference of all 13 tables) |
+
+---
+
+## 14. Upgrade Tables Added for Group Fund & Period Management
+
+In addition to the 6 foundational tables (`users`, `groups`, `group_members`, `expenses`, `expense_splits`, `settlements`), the Major Upgrade introduces:
+- **`group_deposits`** (`id`, `group_id`, `user_id`, `financial_period_id`, `amount`, `payment_method`, `note`, `deposit_date`, `status` `active`/`reversed`, audit timestamps/actors/reason)
+- **`individual_expenses`** (`id`, `group_id`, `user_id`, `financial_period_id`, `expense_type` `fine`/`penalty`/`extra_bill`/`custom`, `description`, `amount`, `expense_date`, `status` `active`/`reversed`, audit fields)
+- **`financial_periods`** (`id`, `group_id`, `period_key` `YYYY-MM`, `label`, `start_date`, `end_date`, `status` `open`/`closed`, `published_at`/`published_by`, `closed_at`/`closed_by`, `created_by`)
+- **`membership_history`** (`id`, `group_id`, `user_id`, `role`, `effective_from`, `effective_to`, `added_by`, `removed_by`, `note`) enforcing late-joiner expense eligibility without retroactive billing
+- **`audit_logs`** (`id`, `group_id`, `actor_user_id`, `entity_type`, `entity_id`, `action`, `target_user_id`, `before_state`, `after_state`, `reason`, `created_at`)
+- **`notifications`** (`id`, `user_id`, `group_id`, `notification_type`, `title`, `message`, `related_entity_type`, `related_entity_id`, `is_read`, `read_at`, `created_at`)
+- **`sessions`** (`id`, `payload`, `last_activity`) supporting optional database-backed sessions on serverless hosts

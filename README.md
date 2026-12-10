@@ -1,40 +1,36 @@
-# SplitMate — Shared Expense & Debt Tracker
+# SplitMate — Group Deposit, Expense, Individual Charge & Fund Management System
 
-**SplitMate** is a framework-free **PHP 8+ OOP**, **MySQL 8+ (InnoDB / PDO)**, **Tailwind CSS**, **Chart.js**, and **Vanilla JavaScript (Fetch API)** web application that helps roommates, students, travel companions, and small teams track shared expenses, split costs down to the exact cent, view real-time balances, settle debts safely, analyze monthly spending, and export spreadsheet-ready CSV reports.
+**SplitMate** is a framework-free **PHP 8+ OOP**, **MySQL 8+ / MariaDB (InnoDB / PDO)**, **Tailwind CSS**, **Chart.js**, and **Vanilla JavaScript (Fetch API)** web application for shared households, student hostels/messes, trips, events, and small teams to manage member deposits, shared group expenses, individual fines/extra bills, monthly financial cycles, balances, settlements, audit trails, in-app notifications, and spreadsheet-safe CSV exports.
 
 ---
 
 ## Features
 
 - **Authentication & User Profile:** Registration with live password-strength feedback, secure login (`password_hash` / `password_verify`), session fixation protection, `no-store` cache control on private routes, profile name updates, and current-password-verified password changes.
-- **Group Management & Role Permissions:** Create groups in 7 selectable currencies (`USD`, `EUR`, `GBP`, `BDT`, `INR`, `CAD`, `AUD`), automatic creator `Admin` role, add registered members by email, promote/demote roles, remove members (with last-admin protection), soft-leave preserving ledger history, and cascading group deletion.
-- **Expense Tracking & Deterministic Equal Splitting:** Integer-cent splitting (`SplitService`) with live client-side preview and deterministic `+1` cent remainder distribution, creator/admin edit & delete authorization, keyword search, payer/date-range filters, and pagination (8 per page).
-- **Dynamic Balance Engine & Safe Settlements:** Single-source-of-truth zero-sum net and pairwise debt calculation (`BalanceService`), transactional settlement recording (`FOR UPDATE` MySQL row locks + overpayment checks + single-use submission tokens), and global `/settlements` history filters.
-- **Interactive Dashboard & Analytics:** KPI summary cards (`Total groups`, `You paid`, `You owe`, `Owed to you`), **Chart.js 4.4.7** 6/12-month bar chart and group spending doughnut chart, recent expenses/settlements, skeleton loading states, and Fetch API refresh.
-- **RFC 4180 CSV Export:** Group history export (`GET /groups/{id}/export`) with UTF-8 BOM, sanitized filename (`splitmate-{group-slug}-{date}.csv`), numeric decimal formatting, and CSV formula-injection neutralization.
-- **Security Hardening:** Global CSRF middleware (`hash_equals`), strict PDO prepared statements (`ATTR_EMULATE_PREPARES => false`), server-side authorization & IDOR guards, `Html::e()` output escaping, redacted diagnostic logging, and `.htaccess` internal path protection.
-- **Independent Feature *(Pending Merge)*:** User-specific **Dark Mode** is the designated developer-owned feature implemented independently without AI (currently pending addition/merge into the repository as noted in [docs/TEST_REPORT.md](file:///c:/xampp/htdocs/SplitMate/docs/TEST_REPORT.md)).
-
----
-
-## Screenshots *(Placeholders — Capture From Live App)*
-
-| View | Expected Capture |
-|---|---|
-| Dashboard | `docs/screenshots/03-dashboard.png` — KPI cards, Chart.js graphs & recent activity |
-| Group Ledger & Balances | `docs/screenshots/04-groups.png` — Expenses list, Balances sidebar & Members panel |
-| Expense Split Preview | `docs/screenshots/05-expenses.png` — Add/Edit Expense form with live equal-split preview |
-| Settlement Modal | `docs/screenshots/06-settlements.png` — Record Settlement modal with live remaining debt |
+- **Role-Based Financial Control (`Admin` vs Read-Only `Member`):** Strict backend authorization (`GroupService::requireAdmin`) ensures only Group Admins can record, edit, or reverse deposits, group expenses, individual fines/extra bills, settlements, financial periods, or group lifecycle transitions. Members have transparent read-only access to shared finances and privacy-scoped personal charges.
+- **Group Types & Closed Lifecycle (`one_time` vs `monthly`):** Create **One-Time** groups (trips, tours, events with start/optional end dates) or **Monthly** groups (hostels, messes, shared apartments). Admins can close finished groups (making financial records and membership read-only) or reopen them with full audit logging and member notifications.
+- **Member Deposit Management:** Admin-only deposits into the shared Group Balance with optional payment method, reference note, and automatic monthly period association. Supports editing and non-destructive soft-reversal (`status = 'reversed'`) with pool overdraft protection and transactional notifications.
+- **Group Expenses, Categories & Deterministic Equal Splitting:** Supports paying from shared Group Balance (`paid_by = NULL`) or optional out-of-pocket member payers (`food`, `electricity`, `gas`, `internet`, `rent`, `transportation`, `maintenance`, `supplies`, `other`). Authoritative integer-cent equal splitting (`SplitService`) with live client preview, search, category/payer/period/date filtering, pagination (8 per page), edit, and soft-reversal.
+- **Late-Joining Member Rule (`membership_history`):** Tracks effective join/leave date windows per member stint. Expenses recorded before a member's `effective_from` date cannot include them automatically on server or UI (`GET /api/groups/{id}/eligible-members`), and monthly reports flag partial-month participation clearly without assuming full-month liability.
+- **Individual Expenses, Fines, Penalties & Extra Bills:** Assign targeted one-member charges (`fine`, `penalty`, `extra_bill`, `custom`) without splitting across other members or reducing shared Group Balance. Visible to admins for management and privacy-scoped to the affected user only for non-admin members.
+- **Financial Dashboards (Global & Per-Group):**
+  - **Per-Group Financial Dashboard** (`/groups/{id}`, `GET /api/groups/{id}/dashboard`): Period filter, Total Deposit, Total Group Expense, Individual Expenses, Current Group Balance (`Deposits - Group Expenses`), Total Members, category breakdown bars, and expandable member-wise deposit histories.
+  - **Global Analytics Dashboard** (`/dashboard`, `GET /api/dashboard`): Total groups, paid/deposited totals, payables/receivables, personal fines & extra bills card, **Chart.js 4.4.7** 6/12-month bar chart, and group spending doughnut chart.
+- **Monthly Financial Periods & Published Reports:** Track open/closed monthly cycles (`YYYY-MM`), inspect dedicated period reports (`/groups/{id}/periods/{periodId}`), and publish monthly statements that notify all active group members transactionally.
+- **Transactional Audit Trail & In-App Notifications:** Every deposit, group expense, individual charge, period closure/publication, and group lifecycle change records an immutable `audit_logs` snapshot (`before_state` / `after_state`) and dispatches user-scoped notifications accessible via the header bell dropdown (Fetch API) and `/notifications` inbox.
+- **Dynamic Balance Engine & Safe Settlements:** Integer-cent net/pairwise balance engine (`BalanceService`) unifying deposits, pool shares, personal shares, and confirmed settlements with MySQL `FOR UPDATE` row locks, overpayment rejection, and single-use submission tokens.
+- **RFC 4180 CSV Export:** Group history export (`GET /groups/{id}/export`) covering active group expenses, deposits, visible individual charges, and confirmed settlements with UTF-8 BOM, sanitized filename, privacy masking of other members' fines for regular members, and CSV formula-injection neutralization.
+- **Independent Feature *(Pending Merge)*:** User-specific **Dark Mode** is reserved for independent developer implementation without AI (not yet added to the repository; see [docs/TEST_REPORT.md](file:///c:/xampp/htdocs/SplitMate/docs/TEST_REPORT.md)).
 
 ---
 
 ## Technology Stack
 
 - **Backend:** PHP 8.0+ (strict types, custom PSR-4 autoloader, MVC + Service architecture, PDO)
-- **Database:** MySQL 8.0+ (`InnoDB`, `utf8mb4_unicode_ci`)
+- **Database:** MySQL 8.0+ / MariaDB (`InnoDB`, `utf8mb4_unicode_ci`, 13 normalized tables)
 - **Frontend:** Tailwind CSS (Play CDN), Chart.js `4.4.7` (jsDelivr CDN), Vanilla ES6 JavaScript (`Fetch API`)
 - **Web Server:** Apache (XAMPP) with `mod_rewrite`
-- **Automated Tests:** 7 self-contained PHP CLI test suites (`60` tests total using isolated SQLite PDO databases)
+- **Automated Tests:** 13 self-contained PHP CLI test suites (`98` tests total using isolated SQLite PDO databases)
 
 ---
 
@@ -42,21 +38,27 @@
 
 ```text
 SplitMate/
+├── api/                 # Vercel serverless entrypoint (index.php)
 ├── app/
-│   ├── Controllers/     # Auth, Dashboard, Expense, Export, Group, Home, Profile, Settlement
-│   ├── Core/            # App, Auth, Autoloader, Config, Csrf, Database, Env, ErrorHandler, Logger, Request, Router, Session, Url, View
+│   ├── Controllers/     # Audit, Auth, Base, Dashboard, Deposit, Expense, Export, FinancialPeriod, Group, Home, IndividualExpense, Notification, Profile, Settlement
+│   ├── Core/            # App, Auth, Autoloader, Config, Csrf, Database, DbSessionHandler, Env, ErrorHandler, HttpException, Logger, Request, Router, Session, Url, View
 │   ├── Helpers/         # Csv, Html, JsonResponse, Money, Validator
-│   ├── Middleware/      # CsrfMiddleware, AuthMiddleware, GuestMiddleware
-│   ├── Models/          # User, Group, GroupMember, Expense, ExpenseSplit, Settlement
-│   └── Services/        # AuthService, BalanceService, DashboardService, ExpenseService, ExportService, GroupService, SettlementService, SplitService
+│   ├── Middleware/      # AuthMiddleware, CsrfMiddleware, GuestMiddleware, Middleware
+│   ├── Models/          # AuditLog, Expense, ExpenseSplit, FinancialPeriod, Group, GroupDeposit, GroupMember, IndividualExpense, MembershipHistory, Notification, Settlement, User
+│   └── Services/        # AuditService, AuthService, BalanceService, DashboardService, DepositService, ExpenseService, ExportService, FinancialPeriodService, GroupService, IndividualExpenseService, NotificationService, SettlementService, SplitService
 ├── config/              # app.php, database.php
-├── database/            # schema.sql, seed.sql, schema.dbml
+├── database/
+│   ├── schema.sql       # Full 13-table InnoDB schema
+│   ├── seed.sql         # Initial demo dataset
+│   ├── schema.dbml      # DBML specification
+│   ├── migrate.php      # Idempotent schema upgrade runner
+│   └── migrations/      # SQL upgrade scripts
 ├── docs/                # Complete project documentation & test report
-├── public/              # Web root (index.php, .htaccess, assets/)
+├── public/              # Web root (index.php, .htaccess, assets/css, assets/js)
 ├── routes/              # web.php, api.php
 ├── storage/logs/        # Daily redacted application logs
-├── tests/               # 7 PHP CLI test suites
-└── views/               # Layouts, partials, pages, error views
+├── tests/               # 13 PHP CLI test suites (98 tests)
+└── views/               # Layouts, partials, pages, monthly reports, notifications, error views
 ```
 
 ---
@@ -80,12 +82,16 @@ Review key settings in `.env`:
 - `DB_USERNAME` and `DB_PASSWORD` matching your MySQL user
 - `APP_DEBUG=false` (set `true` temporarily only while debugging locally)
 
-### 3. Import MySQL Schema & Seed Data
-Create the `splitmate` database (`utf8mb4_unicode_ci`), then import `database/schema.sql` and optionally `database/seed.sql` via phpMyAdmin or MySQL CLI:
+### 3. Import MySQL Schema or Upgrade an Existing Database
+Create the `splitmate` database (`utf8mb4_unicode_ci`), then import `database/schema.sql` and optionally `database/seed.sql`:
 ```powershell
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS splitmate CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 mysql -u root -p splitmate < C:\xampp\htdocs\SplitMate\database\schema.sql
 mysql -u root -p splitmate < C:\xampp\htdocs\SplitMate\database\seed.sql
+```
+If upgrading an older existing SplitMate database while preserving all historical data, run the idempotent migration runner:
+```powershell
+C:\xampp\php\php.exe C:\xampp\htdocs\SplitMate\database\migrate.php
 ```
 
 ### 4. Start Apache & Access SplitMate
@@ -96,30 +102,29 @@ Start **Apache** and **MySQL** in XAMPP Control Panel (or `MySQL80`), then open 
 
 Check `GET /api/health` to confirm application and database connectivity.
 
-### 5. Seeded Demo Accounts (`database/seed.sql`)
-All 4 demo users use password **`Password123`**:
-- `alice@example.com` (Alice Johnson — Admin in *Apartment 4B*, Member in *Weekend Trip*)
-- `bob@example.com` (Bob Smith — Member in *Apartment 4B*, Admin in *Weekend Trip*)
-- `charlie@example.com` (Charlie Davis — Member in *Apartment 4B*)
-- `diana@example.com` (Diana Wilson — Member in *Weekend Trip*)
-
 ---
 
 ## Running Automated Tests
 
-All 7 test suites run via PHP CLI using isolated SQLite databases (`pdo_sqlite` required):
+All 13 test suites run via PHP CLI using isolated SQLite databases (`pdo_sqlite` required):
 
 ```powershell
 Get-ChildItem tests\*Test.php | ForEach-Object { C:\xampp\php\php.exe $_.FullName }
 ```
 
-Test suites:
+Test suites (`98` tests total):
 - [tests/AuthTest.php](file:///c:/xampp/htdocs/SplitMate/tests/AuthTest.php) (`12` tests)
-- [tests/GroupTest.php](file:///c:/xampp/htdocs/SplitMate/tests/GroupTest.php) (`10` tests)
-- [tests/ExpenseTest.php](file:///c:/xampp/htdocs/SplitMate/tests/ExpenseTest.php) (`10` tests)
 - [tests/BalanceAndSettlementTest.php](file:///c:/xampp/htdocs/SplitMate/tests/BalanceAndSettlementTest.php) (`10` tests)
 - [tests/DashboardTest.php](file:///c:/xampp/htdocs/SplitMate/tests/DashboardTest.php) (`6` tests)
+- [tests/ExpenseTest.php](file:///c:/xampp/htdocs/SplitMate/tests/ExpenseTest.php) (`10` tests)
 - [tests/ExportTest.php](file:///c:/xampp/htdocs/SplitMate/tests/ExportTest.php) (`6` tests)
+- [tests/FinancialSecurityAndOperationsTest.php](file:///c:/xampp/htdocs/SplitMate/tests/FinancialSecurityAndOperationsTest.php) (`6` tests)
+- [tests/GroupFinancialDashboardAndExportTest.php](file:///c:/xampp/htdocs/SplitMate/tests/GroupFinancialDashboardAndExportTest.php) (`4` tests)
+- [tests/GroupLifecycleAndPeriodsTest.php](file:///c:/xampp/htdocs/SplitMate/tests/GroupLifecycleAndPeriodsTest.php) (`5` tests)
+- [tests/GroupPoolDepositTest.php](file:///c:/xampp/htdocs/SplitMate/tests/GroupPoolDepositTest.php) (`6` tests)
+- [tests/GroupTest.php](file:///c:/xampp/htdocs/SplitMate/tests/GroupTest.php) (`10` tests)
+- [tests/MajorUpgradeModelsTest.php](file:///c:/xampp/htdocs/SplitMate/tests/MajorUpgradeModelsTest.php) (`8` tests)
+- [tests/NotificationAndAuditTest.php](file:///c:/xampp/htdocs/SplitMate/tests/NotificationAndAuditTest.php) (`6` tests)
 - [tests/SecurityAuditTest.php](file:///c:/xampp/htdocs/SplitMate/tests/SecurityAuditTest.php) (`9` tests)
 
 ---
