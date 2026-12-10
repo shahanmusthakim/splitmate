@@ -9,6 +9,7 @@ use App\Controllers\ExpenseController;
 use App\Controllers\ExportController;
 use App\Controllers\GroupController;
 use App\Controllers\HomeController;
+use App\Controllers\NotificationController;
 use App\Controllers\ProfileController;
 use App\Controllers\SettlementController;
 use App\Core\Router;
@@ -34,6 +35,11 @@ return static function (Router $router): void {
     $router->get('/profile', [ProfileController::class, 'show'], [AuthMiddleware::class]);
     $router->post('/profile', [ProfileController::class, 'update'], [AuthMiddleware::class]);
     $router->post('/profile/password', [ProfileController::class, 'updatePassword'], [AuthMiddleware::class]);
+
+    // In-app Notifications inbox
+    $router->get('/notifications', [NotificationController::class, 'index'], [AuthMiddleware::class]);
+    $router->post('/notifications/read-all', [NotificationController::class, 'markAllRead'], [AuthMiddleware::class]);
+    $router->post('/notifications/{id}/read', [NotificationController::class, 'markRead'], [AuthMiddleware::class]);
 
     // Groups (authenticated). "/groups/create" must be registered before "/groups/{id}".
     $auth = [AuthMiddleware::class];

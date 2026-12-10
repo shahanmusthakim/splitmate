@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Controllers\DashboardController;
 use App\Controllers\ExpenseController;
 use App\Controllers\HomeController;
+use App\Controllers\NotificationController;
 use App\Controllers\SettlementController;
 use App\Core\Router;
 use App\Middleware\AuthMiddleware;
@@ -18,4 +19,9 @@ return static function (Router $router): void {
     $router->get('/api/dashboard', [DashboardController::class, 'apiSummary'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/expenses', [ExpenseController::class, 'apiList'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/balances', [SettlementController::class, 'apiBalances'], [AuthMiddleware::class]);
+
+    // Notifications JSON API
+    $router->get('/api/notifications', [NotificationController::class, 'apiIndex'], [AuthMiddleware::class]);
+    $router->post('/api/notifications/read-all', [NotificationController::class, 'markAllRead'], [AuthMiddleware::class]);
+    $router->post('/api/notifications/{id}/read', [NotificationController::class, 'markRead'], [AuthMiddleware::class]);
 };
