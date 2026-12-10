@@ -20,6 +20,12 @@ Table groups {
     description   varchar(500) [null, note: 'Optional group description']
     created_by    int [not null, ref: > users.id, note: 'FK to users.id — group creator']
     currency_code char(3) [not null, default: 'USD', note: 'ISO 4217 currency code']
+    group_type    enum('one_time','monthly') [not null, default: 'one_time', note: 'One-time event vs monthly recurring group']
+    start_date    date [not null, note: 'Group lifecycle start date']
+    end_date      date [null, note: 'Optional lifecycle end date']
+    status        enum('active','closed') [not null, default: 'active', note: 'active or closed (read-only)']
+    closed_at     datetime [null, note: 'Timestamp when group was closed']
+    closed_by     int [null, ref: > users.id, note: 'Admin who closed the group']
     created_at    timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Group creation time']
 
     Note: 'Expense groups. The creator is auto-assigned as admin via group_members.'
@@ -41,19 +47,65 @@ Table group_members {
     Note: 'Junction table linking users to groups with roles. Unique constraint prevents duplicate membership.'
 }
 
-Table expenses {
+Table membership_history {
+    id             int [pk, increment, note: 'Auto-incrementing primary key']
+    group_id       int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
+    user_id        int [not null, ref: > users.id, note: 'FK to users.id — RESTRICT on delete']
+    role           enum('admin','member') [not null, default: 'member']
+    effective_from date [not null, note: 'Start date of membership stint']
+    effective_to   date [null, note: 'End date if left/removed, NULL when active']
+    added_by       int [null, ref: > users.id]
+    removed_by     int [null, ref: > users.id]
+    note           varchar(255) [null]
+    created_at     timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+    Note: 'Date-ranged membership history enforcing late-joining expense eligibility.'
+}
+
+Table financial_periods {
     id           int [pk, increment, note: 'Auto-incrementing primary key']
     group_id     int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
-    paid_by      int [null, ref: > users.id, note: 'FK to users.id — NULL when paid from Group Balance']
-    description  varchar(255) [not null, note: 'What the expense was for']
-    amount       decimal(10,2) [not null, note: 'Total expense amount, must be > 0']
-    expense_date date [not null, note: 'When the expense occurred']
-    created_by   int [not null, ref: > users.id, note: 'FK to users.id — who recorded this expense']
-    created_at   timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Record creation time']
+    period_key   char(7) [not null, note: 'YYYY-MM period identifier']
+    label        varchar(100) [not null, note: 'Human-readable period label']
+    start_date   date [not null]
+    end_date     date [not null]
+    status       enum('open','closed') [not null, default: 'open']
+    published_at datetime [null, note: 'Timestamp when monthly report was published']
+    published_by int [null, ref: > users.id]
+    closed_at    datetime [null]
+    closed_by    int [null, ref: > users.id]
+    created_by   int [not null, ref: > users.id]
+    created_at   timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+    indexes {
+        (group_id, period_key) [unique, name: 'uk_financial_periods_group_key']
+    }
+
+    Note: 'Financial billing cycles (monthly or project period) and report publish tracking.'
+}
+
+Table expenses {
+    id                  int [pk, increment, note: 'Auto-incrementing primary key']
+    group_id            int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
+    paid_by             int [null, ref: > users.id, note: 'FK to users.id — NULL when paid from Group Balance']
+    financial_period_id int [null, ref: > financial_periods.id, note: 'FK to financial_periods.id']
+    category            varchar(50) [not null, default: 'other', note: 'food, electricity, gas, internet, rent, transportation, maintenance, other']
+    description         varchar(255) [not null, note: 'What the expense was for']
+    amount              decimal(10,2) [not null, note: 'Total expense amount, must be > 0']
+    expense_date        date [not null, note: 'When the expense occurred']
+    status              enum('active','reversed') [not null, default: 'active', note: 'Soft-reversal status']
+    created_by          int [not null, ref: > users.id, note: 'FK to users.id — who recorded this expense']
+    created_at          timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Record creation time']
+    updated_by          int [null, ref: > users.id]
+    updated_at          datetime [null]
+    reversed_by         int [null, ref: > users.id]
+    reversed_at         datetime [null]
+    reversal_reason     varchar(255) [null]
 
     indexes {
         group_id [name: 'idx_expenses_group', note: 'Find all expenses in a group']
         paid_by [name: 'idx_expenses_paid_by', note: 'Find all expenses paid by a user']
+        financial_period_id [name: 'idx_expenses_period']
     }
 
     Note: 'Shared expenses recorded within a group. Amount uses DECIMAL to avoid floating-point errors.'
@@ -93,12 +145,73 @@ Table settlements {
 }
 
 Table group_deposits {
-    id           int [pk, increment, note: 'Auto-incrementing primary key']
-    group_id     int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
-    user_id      int [not null, ref: > users.id, note: 'FK to users.id — depositing member']
-    amount       decimal(10,2) [not null, note: 'Positive deposit amount > 0']
-    note         varchar(255) [null, note: 'Optional note']
-    deposit_date date [not null, note: 'Date of deposit']
-    created_by   int [not null, ref: > users.id, note: 'FK to users.id — admin who recorded it']
-    created_at   timestamp [not null, default: `CURRENT_TIMESTAMP`]
+    id                  int [pk, increment, note: 'Auto-incrementing primary key']
+    group_id            int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
+    user_id             int [not null, ref: > users.id, note: 'FK to users.id — depositing member']
+    financial_period_id int [null, ref: > financial_periods.id, note: 'FK to financial_periods.id']
+    amount              decimal(10,2) [not null, note: 'Positive deposit amount > 0']
+    payment_method      varchar(50) [null, note: 'Optional payment method']
+    note                varchar(255) [null, note: 'Optional note or reference']
+    deposit_date        date [not null, note: 'Date of deposit']
+    status              enum('active','reversed') [not null, default: 'active']
+    created_by          int [not null, ref: > users.id, note: 'FK to users.id — admin who recorded it']
+    created_at          timestamp [not null, default: `CURRENT_TIMESTAMP`]
+    updated_by          int [null, ref: > users.id]
+    updated_at          datetime [null]
+    reversed_by         int [null, ref: > users.id]
+    reversed_at         datetime [null]
+    reversal_reason     varchar(255) [null]
+}
+
+Table individual_expenses {
+    id                  int [pk, increment]
+    group_id            int [not null, ref: > groups.id]
+    user_id             int [not null, ref: > users.id, note: 'Single target member']
+    financial_period_id int [null, ref: > financial_periods.id]
+    expense_type        enum('fine','penalty','extra_bill','custom') [not null, default: 'extra_bill']
+    description         varchar(255) [not null]
+    amount              decimal(10,2) [not null]
+    expense_date        date [not null]
+    status              enum('active','reversed') [not null, default: 'active']
+    created_by          int [not null, ref: > users.id]
+    created_at          timestamp [not null, default: `CURRENT_TIMESTAMP`]
+    updated_by          int [null, ref: > users.id]
+    updated_at          datetime [null]
+    reversed_by         int [null, ref: > users.id]
+    reversed_at         datetime [null]
+    reversal_reason     varchar(255) [null]
+
+    Note: 'Member-specific fines, penalties, extra bills, or custom charges.'
+}
+
+Table audit_logs {
+    id             int [pk, increment]
+    group_id       int [not null, ref: > groups.id]
+    actor_user_id  int [not null, ref: > users.id]
+    entity_type    varchar(40) [not null]
+    entity_id      int [not null]
+    action         varchar(40) [not null]
+    target_user_id int [null, ref: > users.id]
+    before_state   mediumtext [null]
+    after_state    mediumtext [null]
+    reason         varchar(255) [null]
+    created_at     timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+    Note: 'Audit log capturing before/after JSON snapshots of financial mutations.'
+}
+
+Table notifications {
+    id                  int [pk, increment]
+    user_id             int [not null, ref: > users.id]
+    group_id            int [not null, ref: > groups.id]
+    notification_type   varchar(50) [not null]
+    title               varchar(140) [not null]
+    message             varchar(500) [not null]
+    related_entity_type varchar(40) [null]
+    related_entity_id   int [null]
+    is_read             tinyint(1) [not null, default: 0]
+    read_at             datetime [null]
+    created_at          timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+    Note: 'In-app user notifications scoped to target user_id.'
 }
