@@ -10,6 +10,7 @@ use App\Controllers\ExportController;
 use App\Controllers\FinancialPeriodController;
 use App\Controllers\GroupController;
 use App\Controllers\HomeController;
+use App\Controllers\IndividualExpenseController;
 use App\Controllers\NotificationController;
 use App\Controllers\ProfileController;
 use App\Controllers\SettlementController;
@@ -67,13 +68,21 @@ return static function (Router $router): void {
 
     // Group Deposits (authenticated; admin-only enforced in DepositService)
     $router->post('/groups/{id}/deposits', [DepositController::class, 'store'], $auth);
+    $router->post('/groups/{id}/deposits/{depositId}', [DepositController::class, 'update'], $auth);
+    $router->post('/groups/{id}/deposits/{depositId}/reverse', [DepositController::class, 'reverse'], $auth);
     $router->post('/groups/{id}/deposits/{depositId}/delete', [DepositController::class, 'destroy'], $auth);
 
-    // Expenses (authenticated; group membership & permissions enforced in ExpenseService)
+    // Individual Expenses, Fines & Extra Bills (authenticated; admin-only enforced in IndividualExpenseService)
+    $router->post('/groups/{id}/individual-expenses', [IndividualExpenseController::class, 'store'], $auth);
+    $router->post('/groups/{id}/individual-expenses/{itemId}', [IndividualExpenseController::class, 'update'], $auth);
+    $router->post('/groups/{id}/individual-expenses/{itemId}/reverse', [IndividualExpenseController::class, 'reverse'], $auth);
+
+    // Expenses (authenticated; admin-only writes enforced in ExpenseService)
     $router->get('/groups/{id}/expenses/create', [ExpenseController::class, 'create'], $auth);
     $router->post('/groups/{id}/expenses', [ExpenseController::class, 'store'], $auth);
     $router->get('/groups/{id}/expenses/{expenseId}/edit', [ExpenseController::class, 'edit'], $auth);
     $router->post('/groups/{id}/expenses/{expenseId}', [ExpenseController::class, 'update'], $auth);
+    $router->post('/groups/{id}/expenses/{expenseId}/reverse', [ExpenseController::class, 'reverse'], $auth);
     $router->post('/groups/{id}/expenses/{expenseId}/delete', [ExpenseController::class, 'destroy'], $auth);
 
     // Settlements (authenticated; group membership & debt limits enforced in SettlementService)

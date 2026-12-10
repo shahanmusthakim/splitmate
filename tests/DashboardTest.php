@@ -263,16 +263,16 @@ final class DashboardTestRunner
         [$gs, $es, , $ss] = $this->makeServices($pdo);
 
         // Group 1: Apartment 4B
-        $g1 = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($g1, $alice, 'bob@example.com');
-        $gs->addMember($g1, $alice, 'charlie@example.com');
+        $g1 = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($g1, $alice, 'bob@example.com', '2026-11-01');
+        $gs->addMember($g1, $alice, 'charlie@example.com', '2026-11-01');
 
         $g1All = [(string) $alice, (string) $bob, (string) $charlie];
         $es->create($g1, $alice, [
             'description' => 'Weekly groceries', 'amount' => '67.50',
             'expense_date' => '2026-11-20', 'paid_by' => (string) $alice, 'participants' => $g1All,
         ]);
-        $es->create($g1, $bob, [
+        $es->create($g1, $alice, [
             'description' => 'November electric bill', 'amount' => '95.40',
             'expense_date' => '2026-11-22', 'paid_by' => (string) $bob, 'participants' => $g1All,
         ]);
@@ -280,33 +280,33 @@ final class DashboardTestRunner
             'description' => 'Monthly Wi-Fi', 'amount' => '45.99',
             'expense_date' => '2026-11-25', 'paid_by' => (string) $alice, 'participants' => $g1All,
         ]);
-        $es->create($g1, $charlie, [
+        $es->create($g1, $alice, [
             'description' => 'Cleaning supplies', 'amount' => '32.75',
             'expense_date' => '2026-11-27', 'paid_by' => (string) $charlie, 'participants' => $g1All,
         ]);
 
-        // Group 2: Weekend Trip
-        $g2 = (int) $gs->create($bob, ['name' => 'Weekend Trip', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($g2, $bob, 'alice@example.com');
-        $gs->addMember($g2, $bob, 'diana@example.com');
+        // Group 2: Weekend Trip (Bob is admin)
+        $g2 = (int) $gs->create($bob, ['name' => 'Weekend Trip', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($g2, $bob, 'alice@example.com', '2026-11-01');
+        $gs->addMember($g2, $bob, 'diana@example.com', '2026-11-01');
 
         $g2Order = [(string) $bob, (string) $alice, (string) $diana];
         $es->create($g2, $bob, [
             'description' => 'Gas for the trip', 'amount' => '55.00',
             'expense_date' => '2026-11-23', 'paid_by' => (string) $bob, 'participants' => $g2Order,
         ]);
-        $es->create($g2, $alice, [
+        $es->create($g2, $bob, [
             'description' => 'Hotel room', 'amount' => '240.00',
             'expense_date' => '2026-11-23', 'paid_by' => (string) $alice, 'participants' => $g2Order,
         ]);
-        $es->create($g2, $diana, [
+        $es->create($g2, $bob, [
             'description' => 'Dinner at Seaside Grill', 'amount' => '78.50',
             'expense_date' => '2026-11-24', 'paid_by' => (string) $diana, 'participants' => $g2Order,
         ]);
 
-        // Settlements
-        $ss->record($g1, $charlie, ['paid_to' => (string) $alice, 'amount' => '20.00', 'settlement_date' => '2026-11-28']);
-        $ss->record($g2, $diana, ['paid_to' => (string) $alice, 'amount' => '50.00', 'settlement_date' => '2026-11-28']);
+        // Settlements (recorded by group admin)
+        $ss->record($g1, $alice, ['paid_by' => (string) $charlie, 'paid_to' => (string) $alice, 'amount' => '20.00', 'settlement_date' => '2026-11-28']);
+        $ss->record($g2, $bob, ['paid_by' => (string) $diana, 'paid_to' => (string) $alice, 'amount' => '50.00', 'settlement_date' => '2026-11-28']);
 
         return compact('g1', 'g2', 'alice', 'bob', 'charlie', 'diana');
     }
@@ -384,7 +384,7 @@ final class DashboardTestRunner
         [$gs, $es, , , $ds] = $this->makeServices($pdo);
 
         // Eve only creates her own small group, never joins g1 or g2
-        $gEve = (int) $gs->create($outsider, ['name' => 'Eve Solo', 'currency_code' => 'USD'])['group_id'];
+        $gEve = (int) $gs->create($outsider, ['name' => 'Eve Solo', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
         $es->create($gEve, $outsider, [
             'description' => 'Eve coffee', 'amount' => '5.00', 'expense_date' => '2026-11-30',
             'paid_by' => (string) $outsider, 'participants' => [(string) $outsider],
@@ -422,8 +422,8 @@ final class DashboardTestRunner
         $bob = $this->createUser($pdo, 'Bob', 'bob@example.com');
         [$gs, $es, , , $ds] = $this->makeServices($pdo);
 
-        $gid = (int) $gs->create($alice, ['name' => 'House', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'House', 'currency_code' => 'USD', 'start_date' => '2026-09-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-09-01');
 
         // Sep 2026 expense: $100 paid by Alice -> Alice share $50, paid $100
         $es->create($gid, $alice, [
@@ -431,7 +431,7 @@ final class DashboardTestRunner
             'paid_by' => (string) $alice, 'participants' => [(string) $alice, (string) $bob],
         ]);
         // Nov 2026 expense: $40 paid by Bob -> Alice share $20, paid $0
-        $es->create($gid, $bob, [
+        $es->create($gid, $alice, [
             'description' => 'Nov bill', 'amount' => '40.00', 'expense_date' => '2026-11-10',
             'paid_by' => (string) $bob, 'participants' => [(string) $alice, (string) $bob],
         ]);

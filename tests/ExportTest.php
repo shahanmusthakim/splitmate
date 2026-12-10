@@ -304,8 +304,8 @@ final class ExportTestRunner
         $bob = $this->createUser($pdo, 'Bob Smith', 'bob@example.com');
         [$gs, $es, $ss, $ex] = $this->makeServices($pdo);
 
-        $gid = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
 
         $es->create($gid, $alice, [
             'description'  => 'Groceries',
@@ -314,7 +314,8 @@ final class ExportTestRunner
             'paid_by'      => (string) $alice,
             'participants' => [(string) $alice, (string) $bob],
         ]);
-        $ss->record($gid, $bob, [
+        $ss->record($gid, $alice, [
+            'paid_by'         => (string) $bob,
             'paid_to'         => (string) $alice,
             'amount'          => '15.00',
             'settlement_date' => '2026-11-28',
@@ -357,8 +358,8 @@ final class ExportTestRunner
         $bob = $this->createUser($pdo, 'Bob, Jr.', 'bob@example.com');
         [$gs, $es, , $ex] = $this->makeServices($pdo);
 
-        $gid = (int) $gs->create($alice, ['name' => 'Cafe & Pizza', 'currency_code' => 'BDT'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Cafe & Pizza', 'currency_code' => 'BDT', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
 
         $trickyDesc = "24\" Pizza, drinks & tips\nLine 2 \\ receipt — Café ৳500";
         $es->create($gid, $alice, [
@@ -398,7 +399,7 @@ final class ExportTestRunner
         // Verify end-to-end through ExportService with a formula-like description
         $alice = $this->createUser($pdo, 'Alice', 'alice@example.com');
         [$gs, $es, , $ex] = $this->makeServices($pdo);
-        $gid = (int) $gs->create($alice, ['name' => 'Security Test', 'currency_code' => 'USD'])['group_id'];
+        $gid = (int) $gs->create($alice, ['name' => 'Security Test', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
 
         $es->create($gid, $alice, [
             'description'  => '=SUM(1,2)',

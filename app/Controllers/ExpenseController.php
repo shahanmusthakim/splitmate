@@ -41,12 +41,21 @@ final class ExpenseController extends BaseController
     public function create(Request $request, string $id): void
     {
         $groupId = $this->parseId($id, 'This group could not be found.');
+        $this->groups->requireAdmin($groupId, $this->userId());
         $details = $this->groups->details($groupId, $this->userId());
+        if ($this->groups->isClosed($details['group'])) {
+            throw new HttpException(409, 'This group is closed. Reopen it before adding expenses.');
+        }
+
         $depositsData = $this->deposits->forGroup($groupId, $this->userId());
 
         $old = Session::pullOldInput();
         $members = $details['members'];
-        $defaultParticipants = array_map(static fn (array $m): int => (int) $m['user_id'], $members);
+        $expenseDate = (string) ($old['expense_date'] ?? date('Y-m-d'));
+        $eligible = $this->expenses->eligibleMembersForDate($groupId, $this->userId(), $expenseDate);
+        $defaultParticipants = $eligible !== []
+            ? array_map(static fn (array $m): int => (int) $m['user_id'], $eligible)
+            : array_map(static fn (array $m): int => (int) $m['user_id'], $members);
 
         View::render('expenses/create', [
             'title'           => 'Add expense — ' . $details['group']['name'],
@@ -135,11 +144,12 @@ final class ExpenseController extends BaseController
         );
     }
 
-    public function destroy(Request $request, string $id, string $expenseId): void
+    public function reverse(Request $request, string $id, string $expenseId): void
     {
         $groupId = $this->parseId($id, 'This group could not be found.');
         $expId = $this->parseId($expenseId, 'This expense could not be found.');
-        $result = $this->expenses->delete($groupId, $expId, $this->userId());
+        $reason = (string) $request->input('reason', '');
+        $result = $this->expenses->reverse($groupId, $expId, $this->userId(), $reason);
 
         $this->respond(
             $request,
@@ -148,6 +158,11 @@ final class ExpenseController extends BaseController
             "/groups/{$groupId}",
             ['expense_id' => $expId]
         );
+    }
+
+    public function destroy(Request $request, string $id, string $expenseId): void
+    {
+        $this->reverse($request, $id, $expenseId);
     }
 
     /**
@@ -164,6 +179,8 @@ final class ExpenseController extends BaseController
         $filters = [
             'q'         => (string) $request->query('q', ''),
             'paid_by'   => $paidByFilter,
+            'category'  => trim((string) $request->query('category', '')),
+            'period_id' => trim((string) $request->query('period_id', '')),
             'date_from' => Validator::sanitizeDateFilter((string) $request->query('date_from', '')),
             'date_to'   => Validator::sanitizeDateFilter((string) $request->query('date_to', '')),
         ];
@@ -173,6 +190,22 @@ final class ExpenseController extends BaseController
         $paginated['total_formatted'] = Money::format($paginated['total_cents']);
 
         JsonResponse::success($paginated);
+    }
+
+    /**
+     * JSON API returning eligible members on a calendar date (late-joiner enforcement helper).
+     */
+    public function apiEligibleMembers(Request $request, string $id): void
+    {
+        $groupId = $this->parseId($id, 'This group could not be found.');
+        $date = Validator::sanitizeDateFilter((string) $request->query('date', date('Y-m-d')));
+        if ($date === '') {
+            JsonResponse::error('Please provide a valid date (YYYY-MM-DD).', 422, ['date' => 'Invalid date.']);
+            return;
+        }
+
+        $members = $this->expenses->eligibleMembersForDate($groupId, $this->userId(), $date);
+        JsonResponse::success(['date' => $date, 'members' => $members]);
     }
 
     private function userId(): int

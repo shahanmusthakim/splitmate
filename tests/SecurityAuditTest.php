@@ -109,7 +109,7 @@ final class SecurityAuditTestRunner
         Database::setConnection($pdo);
         $alice = (new User($pdo))->create('Alice', 'alice@example.com', password_hash('Secret123', PASSWORD_DEFAULT));
         $gs = new GroupService(new Group($pdo), new GroupMember($pdo), new User($pdo));
-        $gid = (int) $gs->create($alice, ['name' => 'Test', 'currency_code' => 'USD'])['group_id'];
+        $gid = (int) $gs->create($alice, ['name' => 'Test', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
 
         $es = new ExpenseService(new Expense($pdo), new ExpenseSplit($pdo), new GroupMember($pdo), $gs, new SplitService());
         $es->create($gid, $alice, [

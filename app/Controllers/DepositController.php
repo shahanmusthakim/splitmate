@@ -40,13 +40,39 @@ final class DepositController extends BaseController
         );
     }
 
-    public function destroy(Request $request, string $id, string $depositId): void
+    public function update(Request $request, string $id, string $depositId): void
     {
         $groupId = $this->parseId($id, 'This group could not be found.');
         $depId = $this->parseId($depositId, 'This deposit record could not be found.');
-        $result = $this->deposits->delete($groupId, $depId, $this->userId());
+        $input = $request->all();
+        $result = $this->deposits->update($groupId, $depId, $this->userId(), $input);
+
+        $this->respond(
+            $request,
+            $result,
+            "/groups/{$groupId}",
+            "/groups/{$groupId}",
+            [
+                'deposit_id'         => $depId,
+                'pool_balance_cents' => $result['pool_balance_cents'] ?? null,
+            ],
+            $input
+        );
+    }
+
+    public function reverse(Request $request, string $id, string $depositId): void
+    {
+        $groupId = $this->parseId($id, 'This group could not be found.');
+        $depId = $this->parseId($depositId, 'This deposit record could not be found.');
+        $reason = (string) $request->input('reason', '');
+        $result = $this->deposits->reverse($groupId, $depId, $this->userId(), $reason);
 
         $this->respond($request, $result, "/groups/{$groupId}", "/groups/{$groupId}");
+    }
+
+    public function destroy(Request $request, string $id, string $depositId): void
+    {
+        $this->reverse($request, $id, $depositId);
     }
 
     private function userId(): int

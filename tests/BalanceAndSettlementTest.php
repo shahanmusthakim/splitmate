@@ -281,16 +281,16 @@ final class BalanceAndSettlementTestRunner
         $charlie = $this->createUser($pdo, 'Charlie Davis', 'charlie@example.com');
 
         [$gs, $es, , $ss] = $this->makeServices($pdo);
-        $gid = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
-        $gs->addMember($gid, $alice, 'charlie@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
+        $gs->addMember($gid, $alice, 'charlie@example.com', '2026-11-01');
 
         $all = [(string) $alice, (string) $bob, (string) $charlie];
         $es->create($gid, $alice, [
             'description' => 'Weekly groceries', 'amount' => '67.50',
             'expense_date' => '2026-11-20', 'paid_by' => (string) $alice, 'participants' => $all,
         ]);
-        $es->create($gid, $bob, [
+        $es->create($gid, $alice, [
             'description' => 'Electric bill', 'amount' => '95.40',
             'expense_date' => '2026-11-22', 'paid_by' => (string) $bob, 'participants' => $all,
         ]);
@@ -298,14 +298,14 @@ final class BalanceAndSettlementTestRunner
             'description' => 'Wi-Fi', 'amount' => '45.99',
             'expense_date' => '2026-11-25', 'paid_by' => (string) $alice, 'participants' => $all,
         ]);
-        $es->create($gid, $charlie, [
+        $es->create($gid, $alice, [
             'description' => 'Cleaning supplies', 'amount' => '32.75',
             'expense_date' => '2026-11-27', 'paid_by' => (string) $charlie, 'participants' => $all,
         ]);
 
-        // Initial partial settlement: Charlie pays Alice $20.00
-        $ss->record($gid, $charlie, [
-            'paid_to' => (string) $alice, 'amount' => '20.00', 'settlement_date' => '2026-11-28',
+        // Initial partial settlement recorded by Admin: Charlie pays Alice $20.00
+        $ss->record($gid, $alice, [
+            'paid_by' => (string) $charlie, 'paid_to' => (string) $alice, 'amount' => '20.00', 'settlement_date' => '2026-11-28',
         ]);
 
         return ['gid' => $gid, 'alice' => $alice, 'bob' => $bob, 'charlie' => $charlie];
@@ -389,25 +389,25 @@ final class BalanceAndSettlementTestRunner
         $seed = $this->seedApartment4B($pdo);
         [, , $bs, $ss] = $this->makeServices($pdo);
 
-        // Charlie owes Bob $20.88 -> partial $10.00
-        $partial = $ss->record($seed['gid'], $seed['charlie'], [
-            'paid_to' => (string) $seed['bob'], 'amount' => '10.00', 'settlement_date' => '2026-11-29',
+        // Charlie owes Bob $20.88 -> admin records partial $10.00
+        $partial = $ss->record($seed['gid'], $seed['alice'], [
+            'paid_by' => (string) $seed['charlie'], 'paid_to' => (string) $seed['bob'], 'amount' => '10.00', 'settlement_date' => '2026-11-29',
         ]);
         $this->assertTrue($partial['success'], 'Partial settlement succeeds');
         $this->assertSame(1088, $partial['remaining_cents'], 'Remaining debt is $10.88');
         $this->assertSame(1088, $bs->pairwiseOwedCents($seed['gid'], $seed['charlie'], $seed['bob']), 'Recalculated debt matches $10.88');
 
         // Full settlement of remaining $10.88
-        $full = $ss->record($seed['gid'], $seed['charlie'], [
-            'paid_to' => (string) $seed['bob'], 'amount' => '10.88', 'settlement_date' => '2026-11-30',
+        $full = $ss->record($seed['gid'], $seed['alice'], [
+            'paid_by' => (string) $seed['charlie'], 'paid_to' => (string) $seed['bob'], 'amount' => '10.88', 'settlement_date' => '2026-11-30',
         ]);
         $this->assertTrue($full['success'], 'Full remaining settlement succeeds');
         $this->assertSame(0, $full['remaining_cents'], 'Remaining debt is $0.00');
         $this->assertSame(0, $bs->pairwiseOwedCents($seed['gid'], $seed['charlie'], $seed['bob']), 'Debt cleared to zero');
 
         // Any further payment between them must be rejected
-        $extra = $ss->record($seed['gid'], $seed['charlie'], [
-            'paid_to' => (string) $seed['bob'], 'amount' => '0.01', 'settlement_date' => '2026-11-30',
+        $extra = $ss->record($seed['gid'], $seed['alice'], [
+            'paid_by' => (string) $seed['charlie'], 'paid_to' => (string) $seed['bob'], 'amount' => '0.01', 'settlement_date' => '2026-11-30',
         ]);
         $this->assertTrue(!$extra['success'], 'Cannot settle when no debt remains');
     }
@@ -418,15 +418,15 @@ final class BalanceAndSettlementTestRunner
         [, , $bs, $ss] = $this->makeServices($pdo);
 
         // Bob owes Alice $6.03 -> paying $6.04 must fail
-        $overpay = $ss->record($seed['gid'], $seed['bob'], [
-            'paid_to' => (string) $seed['alice'], 'amount' => '6.04', 'settlement_date' => '2026-11-30',
+        $overpay = $ss->record($seed['gid'], $seed['alice'], [
+            'paid_by' => (string) $seed['bob'], 'paid_to' => (string) $seed['alice'], 'amount' => '6.04', 'settlement_date' => '2026-11-30',
         ]);
         $this->assertTrue(!$overpay['success'] && isset($overpay['errors']['amount']), 'Overpayment by 1 cent rejected');
         $this->assertSame(603, $bs->pairwiseOwedCents($seed['gid'], $seed['bob'], $seed['alice']), 'Balance unchanged after rejected overpayment');
 
         // Alice does NOT owe Bob -> paying Bob must fail
         $reverse = $ss->record($seed['gid'], $seed['alice'], [
-            'paid_to' => (string) $seed['bob'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
+            'paid_by' => (string) $seed['alice'], 'paid_to' => (string) $seed['bob'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
         ]);
         $this->assertTrue(!$reverse['success'], 'Creditor cannot record a settlement to their debtor');
     }
@@ -436,22 +436,22 @@ final class BalanceAndSettlementTestRunner
         $seed = $this->seedApartment4B($pdo);
         [$gs, , , $ss] = $this->makeServices($pdo);
 
-        $self = $ss->record($seed['gid'], $seed['bob'], [
-            'paid_to' => (string) $seed['bob'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
+        $self = $ss->record($seed['gid'], $seed['alice'], [
+            'paid_by' => (string) $seed['bob'], 'paid_to' => (string) $seed['bob'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
         ]);
         $this->assertTrue(!$self['success'] && isset($self['errors']['paid_to']), 'Self-settlement rejected');
 
         // Outsider not in group
         $eve = $this->createUser($pdo, 'Eve', 'eve@example.com');
-        $outsider = $ss->record($seed['gid'], $seed['bob'], [
-            'paid_to' => (string) $eve, 'amount' => '5.00', 'settlement_date' => '2026-11-30',
+        $outsider = $ss->record($seed['gid'], $seed['alice'], [
+            'paid_by' => (string) $seed['bob'], 'paid_to' => (string) $eve, 'amount' => '5.00', 'settlement_date' => '2026-11-30',
         ]);
         $this->assertTrue(!$outsider['success'] && isset($outsider['errors']['paid_to']), 'Non-member recipient rejected');
 
         // Inactive former member (Charlie removed by admin Alice)
         $gs->removeMember($seed['gid'], $seed['alice'], $seed['charlie']);
-        $inactiveCharlie = $ss->record($seed['gid'], $seed['bob'], [
-            'paid_to' => (string) $seed['charlie'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
+        $inactiveCharlie = $ss->record($seed['gid'], $seed['alice'], [
+            'paid_by' => (string) $seed['bob'], 'paid_to' => (string) $seed['charlie'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
         ]);
         $this->assertTrue(!$inactiveCharlie['success'] && isset($inactiveCharlie['errors']['paid_to']), 'Removed member cannot receive settlement');
     }
@@ -474,13 +474,19 @@ final class BalanceAndSettlementTestRunner
         $seed = $this->seedApartment4B($pdo);
         [, , , $ss] = $this->makeServices($pdo);
 
-        // Bob tries to forge a settlement pretending Charlie paid Alice
+        // Regular member Bob cannot perform settlements for himself OR anyone else (§1)
+        $this->assertThrowsStatus(403, fn () => $ss->record($seed['gid'], $seed['bob'], [
+            'paid_to'         => (string) $seed['alice'],
+            'amount'          => '5.00',
+            'settlement_date' => '2026-11-30',
+        ]), 'Regular member cannot perform own settlement');
+
         $this->assertThrowsStatus(403, fn () => $ss->record($seed['gid'], $seed['bob'], [
             'paid_by'         => (string) $seed['charlie'],
             'paid_to'         => (string) $seed['alice'],
             'amount'          => '5.00',
             'settlement_date' => '2026-11-30',
-        ]), 'Spoofed paid_by != actorId must return 403');
+        ]), 'Regular member cannot record settlement for someone else');
     }
 
     private function testSamePaymentSubmissionTokenCannotBeProcessedTwice(PDO $pdo): void
@@ -491,14 +497,14 @@ final class BalanceAndSettlementTestRunner
         $token = Session::issueSubmissionToken(SettlementService::TOKEN_SCOPE);
 
         // 1st click: partial $5.00 succeeds
-        $first = $ss->record($seed['gid'], $seed['charlie'], [
-            'paid_to' => (string) $seed['bob'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
+        $first = $ss->record($seed['gid'], $seed['alice'], [
+            'paid_by' => (string) $seed['charlie'], 'paid_to' => (string) $seed['bob'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
         ], $token);
         $this->assertTrue($first['success'], 'First submission with valid token succeeds');
 
         // 2nd click / duplicate POST with same token: must be rejected (409) even though $15.88 still owed!
-        $duplicate = $ss->record($seed['gid'], $seed['charlie'], [
-            'paid_to' => (string) $seed['bob'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
+        $duplicate = $ss->record($seed['gid'], $seed['alice'], [
+            'paid_by' => (string) $seed['charlie'], 'paid_to' => (string) $seed['bob'], 'amount' => '5.00', 'settlement_date' => '2026-11-30',
         ], $token);
         $this->assertTrue(!$duplicate['success'] && $duplicate['status'] === 409, 'Replayed submission token rejected with 409');
         $this->assertSame(1588, $bs->pairwiseOwedCents($seed['gid'], $seed['charlie'], $seed['bob']), 'Only one $5.00 payment applied');
@@ -520,13 +526,13 @@ final class BalanceAndSettlementTestRunner
 
             Database::setConnection($pdo1);
             [$gs1, $es1, , $ss1] = $this->makeServices($pdo1);
-            $gid = (int) $gs1->create($alice, ['name' => 'Concurrent Trip', 'currency_code' => 'USD'])['group_id'];
-            $gs1->addMember($gid, $alice, 'bob@example.com');
+            $gid = (int) $gs1->create($alice, ['name' => 'Concurrent Trip', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+            $gs1->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
             $es1->create($gid, $alice, [
                 'description' => 'Hotel', 'amount' => '100.00', 'expense_date' => '2026-11-30',
                 'paid_by' => (string) $alice, 'participants' => [(string) $alice, (string) $bob],
             ]);
-            // Bob owes Alice $50.00. Two separate tabs both hold valid tokens and submit $35.00.
+            // Bob owes Alice $50.00. Two separate admin tabs both hold valid tokens and submit $35.00.
             $tokenA = Session::issueSubmissionToken(SettlementService::TOKEN_SCOPE);
             $tokenB = Session::issueSubmissionToken(SettlementService::TOKEN_SCOPE);
 
@@ -537,16 +543,16 @@ final class BalanceAndSettlementTestRunner
             $pdo2->exec('PRAGMA foreign_keys = ON');
 
             // Request A succeeds ($35.00 of $50.00)
-            $resA = $ss1->record($gid, $bob, [
-                'paid_to' => (string) $alice, 'amount' => '35.00', 'settlement_date' => '2026-11-30',
+            $resA = $ss1->record($gid, $alice, [
+                'paid_by' => (string) $bob, 'paid_to' => (string) $alice, 'amount' => '35.00', 'settlement_date' => '2026-11-30',
             ], $tokenA);
             $this->assertTrue($resA['success'], 'First concurrent request succeeds');
 
             // Request B runs on second DB connection with stale $35.00 assumption -> rejected because only $15.00 remains
             Database::setConnection($pdo2);
             [, , $bs2, $ss2] = $this->makeServices($pdo2);
-            $resB = $ss2->record($gid, $bob, [
-                'paid_to' => (string) $alice, 'amount' => '35.00', 'settlement_date' => '2026-11-30',
+            $resB = $ss2->record($gid, $alice, [
+                'paid_by' => (string) $bob, 'paid_to' => (string) $alice, 'amount' => '35.00', 'settlement_date' => '2026-11-30',
             ], $tokenB);
 
             $this->assertTrue(!$resB['success'], 'Second request attempting $35.00 when $15.00 left must fail');
@@ -575,8 +581,8 @@ final class BalanceAndSettlementTestRunner
 
         $threw = false;
         try {
-            $ss->record($seed['gid'], $seed['charlie'], [
-                'paid_to' => (string) $seed['bob'], 'amount' => '10.00', 'settlement_date' => '2026-11-30',
+            $ss->record($seed['gid'], $seed['alice'], [
+                'paid_by' => (string) $seed['charlie'], 'paid_to' => (string) $seed['bob'], 'amount' => '10.00', 'settlement_date' => '2026-11-30',
             ], $token);
         } catch (Throwable $e) {
             $threw = true;

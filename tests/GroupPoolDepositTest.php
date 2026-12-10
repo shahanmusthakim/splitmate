@@ -102,8 +102,8 @@ final class GroupPoolDepositTestRunner
         $eve = $users->create('Eve Outsider', 'eve@example.com', password_hash('Secret123', PASSWORD_DEFAULT));
 
         $gs = new GroupService(new Group($pdo), new GroupMember($pdo), $users);
-        $gid = (int) $gs->create($alice, ['name' => 'Flat 4B', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Flat 4B', 'currency_code' => 'USD', 'start_date' => '2026-12-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-12-01');
 
         $ds = new DepositService(new GroupDeposit($pdo), new Group($pdo), new GroupMember($pdo), $gs);
         $es = new ExpenseService(
@@ -188,8 +188,17 @@ final class GroupPoolDepositTestRunner
     {
         [$alice, $bob, , $gid, $ds, $es] = $this->seedGroup($pdo);
 
+        // Regular member Bob cannot create group expense
+        $this->assertThrowsStatus(403, fn () => $es->create($gid, $bob, [
+            'description'  => 'Groceries',
+            'amount'       => '25.00',
+            'expense_date' => '2026-12-10',
+            'paid_by'      => '',
+            'participants' => [(string) $alice, (string) $bob],
+        ]), 'Regular member cannot create pool expense');
+
         // Empty pool rejects group-paid expense (paid_by = '')
-        $emptyFail = $es->create($gid, $bob, [
+        $emptyFail = $es->create($gid, $alice, [
             'description'  => 'Groceries',
             'amount'       => '25.00',
             'expense_date' => '2026-12-10',
@@ -201,7 +210,7 @@ final class GroupPoolDepositTestRunner
         // Admin deposits $40.00; $40.01 pool expense rejected, $40.00 allowed
         $ds->create($gid, $alice, ['user_id' => (string) $alice, 'amount' => '40.00', 'deposit_date' => '2026-12-10']);
 
-        $overFail = $es->create($gid, $bob, [
+        $overFail = $es->create($gid, $alice, [
             'description'  => 'Over limit',
             'amount'       => '40.01',
             'expense_date' => '2026-12-10',
@@ -210,7 +219,7 @@ final class GroupPoolDepositTestRunner
         ]);
         $this->assertTrue(!$overFail['success'] && isset($overFail['errors']['amount']), 'Pool expense exceeding available $40.00 rejected');
 
-        $ok = $es->create($gid, $bob, [
+        $ok = $es->create($gid, $alice, [
             'description'  => 'Internet bill',
             'amount'       => '40.00',
             'expense_date' => '2026-12-10',
@@ -230,7 +239,7 @@ final class GroupPoolDepositTestRunner
         $ds->create($gid, $alice, ['user_id' => (string) $bob, 'amount' => '50.00', 'deposit_date' => '2026-12-02']);
 
         // Shared $80 paid from Group Balance ($40 each) => Remaining Pool = $70
-        $es->create($gid, $bob, [
+        $es->create($gid, $alice, [
             'description'  => 'Groceries',
             'amount'       => '80.00',
             'expense_date' => '2026-12-03',
@@ -238,8 +247,8 @@ final class GroupPoolDepositTestRunner
             'participants' => [(string) $alice, (string) $bob],
         ]);
 
-        // Optional individual expense: Bob pays $30 out of pocket ($15 each) => Pool stays $70
-        $es->create($gid, $bob, [
+        // Optional individual payer expense recorded by admin Alice: Bob pays $30 out of pocket ($15 each) => Pool stays $70
+        $es->create($gid, $alice, [
             'description'  => 'Taxi',
             'amount'       => '30.00',
             'expense_date' => '2026-12-04',
@@ -343,7 +352,7 @@ final class GroupPoolDepositTestRunner
             'deposit_date' => $today,
             'note'         => '=SUM(A1:A2)',
         ]);
-        $es->create($gid, $bob, [
+        $es->create($gid, $alice, [
             'description'  => 'Shared Wifi',
             'amount'       => '60.00',
             'expense_date' => $today,

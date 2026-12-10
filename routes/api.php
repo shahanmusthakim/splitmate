@@ -6,6 +6,7 @@ use App\Controllers\DashboardController;
 use App\Controllers\ExpenseController;
 use App\Controllers\FinancialPeriodController;
 use App\Controllers\HomeController;
+use App\Controllers\IndividualExpenseController;
 use App\Controllers\NotificationController;
 use App\Controllers\SettlementController;
 use App\Core\Router;
@@ -19,6 +20,8 @@ return static function (Router $router): void {
     $router->get('/api/health', [HomeController::class, 'health']);
     $router->get('/api/dashboard', [DashboardController::class, 'apiSummary'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/expenses', [ExpenseController::class, 'apiList'], [AuthMiddleware::class]);
+    $router->get('/api/groups/{id}/eligible-members', [ExpenseController::class, 'apiEligibleMembers'], [AuthMiddleware::class]);
+    $router->get('/api/groups/{id}/individual-expenses', [IndividualExpenseController::class, 'apiList'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/balances', [SettlementController::class, 'apiBalances'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/periods', [FinancialPeriodController::class, 'apiIndex'], [AuthMiddleware::class]);
 

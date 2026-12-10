@@ -312,9 +312,9 @@ final class ExpenseTestRunner
         $charlie = $this->createUser($pdo, 'Charlie', 'charlie@example.com');
 
         $gs = $this->makeGroupService($pdo);
-        $gid = (int) $gs->create($alice, ['name' => 'Test Group', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
-        $gs->addMember($gid, $alice, 'charlie@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Test Group', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
+        $gs->addMember($gid, $alice, 'charlie@example.com', '2026-11-01');
 
         $es = $this->makeExpenseService($pdo);
         $res = $es->create($gid, $alice, [
@@ -335,12 +335,22 @@ final class ExpenseTestRunner
         $charlie = $this->createUser($pdo, 'Charlie', 'charlie@example.com');
 
         $gs = $this->makeGroupService($pdo);
-        $gid = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
-        $gs->addMember($gid, $alice, 'charlie@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
+        $gs->addMember($gid, $alice, 'charlie@example.com', '2026-11-01');
 
         $es = $this->makeExpenseService($pdo);
-        $res = $es->create($gid, $bob, [
+        // Non-admin member Bob cannot add expenses
+        $this->assertThrowsStatus(403, fn () => $es->create($gid, $bob, [
+            'description'  => 'Unauthorized',
+            'amount'       => '10.00',
+            'expense_date' => '2026-11-30',
+            'paid_by'      => (string) $bob,
+            'participants' => [(string) $alice, (string) $bob],
+        ]), 'Regular member cannot create group expense');
+
+        // Admin Alice records an expense paid out of pocket by Charlie
+        $res = $es->create($gid, $alice, [
             'description'  => 'Cleaning supplies',
             'amount'       => '32.75',
             'expense_date' => '2026-11-30',
@@ -348,7 +358,7 @@ final class ExpenseTestRunner
             'participants' => [(string) $alice, (string) $bob, (string) $charlie],
         ]);
 
-        $this->assertTrue($res['success'], 'Member Bob can add an expense paid by Charlie');
+        $this->assertTrue($res['success'], 'Admin can record expense paid by any active member');
         $splits = (new ExpenseSplit($pdo))->forExpense((int) $res['expense_id']);
         $this->assertSame(3, count($splits), '3 splits created');
 
@@ -366,12 +376,12 @@ final class ExpenseTestRunner
         $outsider = $this->createUser($pdo, 'Eve Outsider', 'eve@example.com');
 
         $gs = $this->makeGroupService($pdo);
-        $gid = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
 
         // Former member who left must also be rejected for new expenses.
         $charlie = $this->createUser($pdo, 'Charlie', 'charlie@example.com');
-        $gs->addMember($gid, $alice, 'charlie@example.com');
+        $gs->addMember($gid, $alice, 'charlie@example.com', '2026-11-01');
         $gs->leave($gid, $charlie);
 
         $es = $this->makeExpenseService($pdo);
@@ -412,13 +422,13 @@ final class ExpenseTestRunner
         $outsider = $this->createUser($pdo, 'Eve', 'eve@example.com');
 
         $gs = $this->makeGroupService($pdo);
-        $gid = (int) $gs->create($alice, ['name' => 'Trip', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
-        $gs->addMember($gid, $alice, 'charlie@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Trip', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
+        $gs->addMember($gid, $alice, 'charlie@example.com', '2026-11-01');
 
         $es = $this->makeExpenseService($pdo);
 
-        // Outsider cannot view or create expenses
+        // Outsider and regular members cannot create, edit, or reverse group expenses
         $this->assertThrowsStatus(403, fn () => $es->listForGroup($gid, $outsider), 'Outsider cannot view expenses');
         $this->assertThrowsStatus(403, fn () => $es->create($gid, $outsider, [
             'description'  => 'Hack',
@@ -427,10 +437,18 @@ final class ExpenseTestRunner
             'paid_by'      => (string) $alice,
             'participants' => [(string) $alice],
         ]), 'Outsider cannot create expense');
+        $this->assertThrowsStatus(403, fn () => $es->create($gid, $bob, [
+            'description'  => 'Member expense',
+            'amount'       => '10.00',
+            'expense_date' => '2026-11-30',
+            'paid_by'      => (string) $bob,
+            'participants' => [(string) $alice, (string) $bob],
+        ]), 'Regular member cannot create expense');
 
-        // Bob creates an expense
-        $created = $es->create($gid, $bob, [
+        // Admin Alice creates an expense
+        $created = $es->create($gid, $alice, [
             'description'  => 'Dinner',
+            'category'     => 'food',
             'amount'       => '90.00',
             'expense_date' => '2026-11-30',
             'paid_by'      => (string) $bob,
@@ -438,41 +456,45 @@ final class ExpenseTestRunner
         ]);
         $expId = (int) $created['expense_id'];
 
-        // Charlie (non-admin, non-creator) cannot edit or delete Bob's expense
+        // Regular members cannot view edit page, update, or delete/reverse expenses
+        $this->assertThrowsStatus(403, fn () => $es->getForEdit($gid, $expId, $bob), 'Regular member cannot load edit view');
         $this->assertThrowsStatus(403, fn () => $es->update($gid, $expId, $charlie, [
             'description'  => 'Tampered',
             'amount'       => '90.00',
             'expense_date' => '2026-11-30',
             'paid_by'      => (string) $bob,
             'participants' => [(string) $alice],
-        ]), 'Other regular member cannot edit someone elses expense');
+        ]), 'Regular member cannot edit expense');
 
-        $this->assertThrowsStatus(403, fn () => $es->delete($gid, $expId, $charlie), 'Other regular member cannot delete someone elses expense');
+        $this->assertThrowsStatus(403, fn () => $es->delete($gid, $expId, $bob), 'Regular member cannot reverse/delete expense');
 
-        // Bob (creator) CAN edit his expense -> recalculates splits cleanly
-        $upd = $es->update($gid, $expId, $bob, [
+        // Admin CAN update expense -> recalculates splits cleanly
+        $upd = $es->update($gid, $expId, $alice, [
             'description'  => 'Dinner updated',
+            'category'     => 'food',
             'amount'       => '50.00',
             'expense_date' => '2026-11-30',
             'paid_by'      => (string) $bob,
             'participants' => [(string) $alice, (string) $bob],
         ]);
-        $this->assertTrue($upd['success'], 'Creator can update own expense');
+        $this->assertTrue($upd['success'], 'Admin can update expense');
         $splits = (new ExpenseSplit($pdo))->forExpense($expId);
         $this->assertSame(2, count($splits), 'Splits updated from 3 to 2 participants');
 
-        // Alice (group admin) CAN delete Bob's expense
+        // Admin Alice soft-reverses the expense (preserving audit row, excluding from active list)
         $del = $es->delete($gid, $expId, $alice);
-        $this->assertTrue($del['success'], 'Group admin can delete any expense in their group');
-        $this->assertSame(0, count($splits = (new ExpenseSplit($pdo))->forExpense($expId)), 'Splits cascade deleted');
+        $this->assertTrue($del['success'], 'Admin can reverse any expense in their group');
+        $this->assertSame(0, $es->listForGroup($gid, $alice)['total'], 'Reversed expense excluded from active list');
+        $stored = (new Expense($pdo))->findById($expId);
+        $this->assertSame('reversed', $stored['status'], 'Expense history preserved with reversed status');
     }
 
     private function testCrossGroupExpenseAccessReturns404(PDO $pdo): void
     {
         $alice = $this->createUser($pdo, 'Alice', 'alice@example.com');
         $gs = $this->makeGroupService($pdo);
-        $g1 = (int) $gs->create($alice, ['name' => 'Group 1', 'currency_code' => 'USD'])['group_id'];
-        $g2 = (int) $gs->create($alice, ['name' => 'Group 2', 'currency_code' => 'USD'])['group_id'];
+        $g1 = (int) $gs->create($alice, ['name' => 'Group 1', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $g2 = (int) $gs->create($alice, ['name' => 'Group 2', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
 
         $es = $this->makeExpenseService($pdo);
         $expG2 = (int) $es->create($g2, $alice, [
@@ -496,8 +518,8 @@ final class ExpenseTestRunner
         $alice = $this->createUser($pdo, 'Alice', 'alice@example.com');
         $bob = $this->createUser($pdo, 'Bob', 'bob@example.com');
         $gs = $this->makeGroupService($pdo);
-        $gid = (int) $gs->create($alice, ['name' => 'Apartment', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Apartment', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
 
         // Simulate a database failure specifically when inserting Bob's split row.
         $pdo->exec(
@@ -535,8 +557,8 @@ final class ExpenseTestRunner
         $alice = $this->createUser($pdo, 'Alice', 'alice@example.com');
         $bob = $this->createUser($pdo, 'Bob', 'bob@example.com');
         $gs = $this->makeGroupService($pdo);
-        $gid = (int) $gs->create($alice, ['name' => 'Apartment', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'Apartment', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
 
         $es = $this->makeExpenseService($pdo);
         $expId = (int) $es->create($gid, $alice, [
@@ -581,15 +603,15 @@ final class ExpenseTestRunner
         $alice = $this->createUser($pdo, 'Alice', 'alice@example.com');
         $bob = $this->createUser($pdo, 'Bob', 'bob@example.com');
         $gs = $this->makeGroupService($pdo);
-        $gid = (int) $gs->create($alice, ['name' => 'House', 'currency_code' => 'USD'])['group_id'];
-        $gs->addMember($gid, $alice, 'bob@example.com');
+        $gid = (int) $gs->create($alice, ['name' => 'House', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
+        $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
 
         $es = $this->makeExpenseService($pdo);
         $es->create($gid, $alice, [
             'description' => '100% Organic Coffee', 'amount' => '12.00', 'expense_date' => '2026-11-01',
             'paid_by' => (string) $alice, 'participants' => [(string) $alice, (string) $bob],
         ]);
-        $es->create($gid, $bob, [
+        $es->create($gid, $alice, [
             'description' => 'Electric bill', 'amount' => '80.00', 'expense_date' => '2026-11-10',
             'paid_by' => (string) $bob, 'participants' => [(string) $alice, (string) $bob],
         ]);
