@@ -8,9 +8,12 @@ use App\Helpers\Html;
 /** @var array<string, string> $errors */
 /** @var array<string, string> $old */
 $groupId = (int) $group['id'];
+$isClosed = ($group['status'] ?? 'active') === 'closed';
+$groupTypeLabel = ($group['group_type'] ?? 'one_time') === 'monthly' ? 'Monthly Group' : 'One-Time Group';
 $values = [
     'name'        => $old['name'] ?? (string) $group['name'],
     'description' => $old['description'] ?? (string) ($group['description'] ?? ''),
+    'end_date'    => $old['end_date'] ?? (string) ($group['end_date'] ?? ''),
 ];
 ?>
 <section class="mx-auto max-w-lg px-4 py-8 sm:px-6 space-y-4">
@@ -25,8 +28,17 @@ $values = [
     <div class="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
         <div class="space-y-1">
             <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Edit group</h1>
-            <p class="text-sm text-slate-500">Currency: <?= Html::e($group['currency_code']) ?> (cannot be changed).</p>
+            <p class="text-sm text-slate-500">
+                <?= Html::e($groupTypeLabel) ?> &middot; Currency: <?= Html::e($group['currency_code']) ?>
+                &middot; Started <?= Html::e((string) ($group['start_date'] ?? '')) ?>
+            </p>
         </div>
+
+        <?php if ($isClosed): ?>
+            <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                This group is currently <strong>closed</strong> and read-only. Reopen it below before editing details.
+            </div>
+        <?php endif; ?>
 
         <form method="POST" action="<?= Html::e(Url::to('/groups/' . $groupId)) ?>" data-group-form novalidate class="space-y-4">
             <?= Html::csrfField() ?>
@@ -39,11 +51,50 @@ $values = [
                     Cancel
                 </a>
                 <button type="submit"
-                        class="inline-flex h-10 items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                        <?= $isClosed ? 'disabled' : '' ?>
+                        class="inline-flex h-10 items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
                     Save changes
                 </button>
             </div>
         </form>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 space-y-4">
+        <?php if ($isClosed): ?>
+            <div class="space-y-1">
+                <h2 class="text-lg font-semibold text-slate-900">Reopen group</h2>
+                <p class="text-sm text-slate-600">
+                    Reopening restores financial operations (adding deposits, expenses, individual bills, or members).
+                </p>
+            </div>
+            <form method="POST" action="<?= Html::e(Url::to('/groups/' . $groupId . '/reopen')) ?>" class="space-y-3">
+                <?= Html::csrfField() ?>
+                <input type="text" name="reason" maxlength="255" placeholder="Reason for reopening (optional)"
+                       class="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button type="submit"
+                        class="inline-flex h-10 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white hover:bg-emerald-700">
+                    Reopen group
+                </button>
+            </form>
+        <?php else: ?>
+            <div class="space-y-1">
+                <h2 class="text-lg font-semibold text-slate-900">Close group</h2>
+                <p class="text-sm text-slate-600">
+                    Closing locks all financial records into read-only mode once an event or cycle ends. You can reopen it later if needed.
+                </p>
+            </div>
+            <form method="POST" action="<?= Html::e(Url::to('/groups/' . $groupId . '/close')) ?>"
+                  data-confirm="Close this group? All financial records will become read-only until reopened."
+                  class="space-y-3">
+                <?= Html::csrfField() ?>
+                <input type="text" name="reason" maxlength="255" placeholder="Closing summary note (optional)"
+                       class="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button type="submit"
+                        class="inline-flex h-10 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-4 text-sm font-medium text-amber-800 hover:bg-amber-100">
+                    Close group (Read-only)
+                </button>
+            </form>
+        <?php endif; ?>
     </div>
 
     <div class="rounded-xl border border-rose-200 bg-white p-6 sm:p-8 space-y-4">

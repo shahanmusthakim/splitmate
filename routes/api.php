@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Controllers\DashboardController;
 use App\Controllers\ExpenseController;
+use App\Controllers\FinancialPeriodController;
 use App\Controllers\HomeController;
 use App\Controllers\NotificationController;
 use App\Controllers\SettlementController;
@@ -19,6 +20,7 @@ return static function (Router $router): void {
     $router->get('/api/dashboard', [DashboardController::class, 'apiSummary'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/expenses', [ExpenseController::class, 'apiList'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/balances', [SettlementController::class, 'apiBalances'], [AuthMiddleware::class]);
+    $router->get('/api/groups/{id}/periods', [FinancialPeriodController::class, 'apiIndex'], [AuthMiddleware::class]);
 
     // Notifications JSON API
     $router->get('/api/notifications', [NotificationController::class, 'apiIndex'], [AuthMiddleware::class]);

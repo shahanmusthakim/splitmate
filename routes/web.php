@@ -7,6 +7,7 @@ use App\Controllers\DashboardController;
 use App\Controllers\DepositController;
 use App\Controllers\ExpenseController;
 use App\Controllers\ExportController;
+use App\Controllers\FinancialPeriodController;
 use App\Controllers\GroupController;
 use App\Controllers\HomeController;
 use App\Controllers\NotificationController;
@@ -50,10 +51,19 @@ return static function (Router $router): void {
     $router->get('/groups/{id}/edit', [GroupController::class, 'edit'], $auth);
     $router->post('/groups/{id}', [GroupController::class, 'update'], $auth);
     $router->post('/groups/{id}/delete', [GroupController::class, 'destroy'], $auth);
+    $router->post('/groups/{id}/close', [GroupController::class, 'close'], $auth);
+    $router->post('/groups/{id}/reopen', [GroupController::class, 'reopen'], $auth);
     $router->post('/groups/{id}/leave', [GroupController::class, 'leave'], $auth);
     $router->post('/groups/{id}/members', [GroupController::class, 'addMember'], $auth);
     $router->post('/groups/{id}/members/{userId}/remove', [GroupController::class, 'removeMember'], $auth);
     $router->post('/groups/{id}/members/{userId}/role', [GroupController::class, 'changeRole'], $auth);
+
+    // Financial Periods & Monthly Reports
+    $router->post('/groups/{id}/periods', [FinancialPeriodController::class, 'store'], $auth);
+    $router->get('/groups/{id}/periods/{periodId}', [FinancialPeriodController::class, 'show'], $auth);
+    $router->post('/groups/{id}/periods/{periodId}/publish', [FinancialPeriodController::class, 'publish'], $auth);
+    $router->post('/groups/{id}/periods/{periodId}/close', [FinancialPeriodController::class, 'close'], $auth);
+    $router->post('/groups/{id}/periods/{periodId}/reopen', [FinancialPeriodController::class, 'reopen'], $auth);
 
     // Group Deposits (authenticated; admin-only enforced in DepositService)
     $router->post('/groups/{id}/deposits', [DepositController::class, 'store'], $auth);

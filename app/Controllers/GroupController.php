@@ -13,6 +13,7 @@ use App\Helpers\Validator;
 use App\Services\BalanceService;
 use App\Services\DepositService;
 use App\Services\ExpenseService;
+use App\Services\FinancialPeriodService;
 use App\Services\GroupService;
 use App\Services\SettlementService;
 
@@ -31,19 +32,22 @@ final class GroupController extends BaseController
     private BalanceService $balances;
     private SettlementService $settlements;
     private DepositService $deposits;
+    private FinancialPeriodService $periods;
 
     public function __construct(
         ?GroupService $groups = null,
         ?ExpenseService $expenses = null,
         ?BalanceService $balances = null,
         ?SettlementService $settlements = null,
-        ?DepositService $deposits = null
+        ?DepositService $deposits = null,
+        ?FinancialPeriodService $periods = null
     ) {
         $this->groups = $groups ?? new GroupService();
         $this->expenses = $expenses ?? new ExpenseService(null, null, null, $this->groups);
         $this->balances = $balances ?? new BalanceService(null, $this->groups);
         $this->settlements = $settlements ?? new SettlementService(null, null, null, $this->groups, $this->balances);
         $this->deposits = $deposits ?? new DepositService(null, null, null, $this->groups);
+        $this->periods = $periods ?? new FinancialPeriodService(null, null, $this->groups);
     }
 
     public function index(Request $request): void
@@ -95,23 +99,26 @@ final class GroupController extends BaseController
         $balancesSummary = $this->balances->groupSummary($groupId, $this->userId());
         $groupSettlements = $this->settlements->listForGroup($groupId, $this->userId());
         $depositsData = $this->deposits->forGroup($groupId, $this->userId());
+        $periodSummaries = $this->periods->listSummariesForGroup($groupId, $this->userId());
         $settlementToken = Session::issueSubmissionToken(SettlementService::TOKEN_SCOPE);
 
         View::render('groups/show', [
-            'title'            => $details['group']['name'],
-            'group'            => $details['group'],
-            'members'          => $details['members'],
-            'isAdmin'          => $details['membership']['role'] === 'admin',
-            'currentUserId'    => $this->userId(),
-            'expensesData'     => $expensesPage,
-            'filters'          => $filters,
-            'balancesSummary'  => $balancesSummary,
-            'groupSettlements' => $groupSettlements,
-            'depositsData'     => $depositsData,
-            'settlementToken'  => $settlementToken,
-            'errors'           => Session::pullErrors(),
-            'old'              => Session::pullOldInput(),
-            'scripts'          => self::SCRIPTS,
+            'title'             => $details['group']['name'],
+            'group'             => $details['group'],
+            'members'           => $details['members'],
+            'membershipHistory' => $details['membershipHistory'] ?? [],
+            'isAdmin'           => $details['membership']['role'] === 'admin',
+            'currentUserId'     => $this->userId(),
+            'expensesData'      => $expensesPage,
+            'filters'           => $filters,
+            'balancesSummary'   => $balancesSummary,
+            'groupSettlements'  => $groupSettlements,
+            'depositsData'      => $depositsData,
+            'periodSummaries'   => $periodSummaries,
+            'settlementToken'   => $settlementToken,
+            'errors'            => Session::pullErrors(),
+            'old'               => Session::pullOldInput(),
+            'scripts'           => self::SCRIPTS,
         ]);
     }
 
@@ -146,11 +153,31 @@ final class GroupController extends BaseController
         $this->respond($request, $result, '/groups', "/groups/{$groupId}/edit");
     }
 
+    public function close(Request $request, string $id): void
+    {
+        $groupId = $this->parseId($id);
+        $reason = (string) $request->input('reason', '');
+        $result = $this->groups->closeGroup($groupId, $this->userId(), $reason);
+
+        $this->respond($request, $result, "/groups/{$groupId}", "/groups/{$groupId}/edit");
+    }
+
+    public function reopen(Request $request, string $id): void
+    {
+        $groupId = $this->parseId($id);
+        $reason = (string) $request->input('reason', '');
+        $result = $this->groups->reopenGroup($groupId, $this->userId(), $reason);
+
+        $this->respond($request, $result, "/groups/{$groupId}", "/groups/{$groupId}/edit");
+    }
+
     public function addMember(Request $request, string $id): void
     {
         $groupId = $this->parseId($id);
         $email = (string) $request->input('email', '');
-        $result = $this->groups->addMember($groupId, $this->userId(), $email);
+        $effectiveFromRaw = trim((string) $request->input('effective_from', ''));
+        $effectiveFrom = $effectiveFromRaw !== '' ? $effectiveFromRaw : null;
+        $result = $this->groups->addMember($groupId, $this->userId(), $email, $effectiveFrom);
 
         $this->respond(
             $request,
@@ -158,7 +185,7 @@ final class GroupController extends BaseController
             "/groups/{$groupId}",
             "/groups/{$groupId}",
             ['member' => $result['member'] ?? null],
-            ['email' => $email]
+            ['email' => $email, 'effective_from' => $effectiveFromRaw]
         );
     }
 

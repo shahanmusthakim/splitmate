@@ -47,3 +47,17 @@ $description = $values['description'] ?? '';
         <?= Html::e($errors['description'] ?? '') ?>
     </p>
 </div>
+
+<div>
+    <label for="end_date" class="block text-sm font-medium text-slate-700">
+        End date <span class="font-normal text-slate-400">(optional)</span>
+    </label>
+    <input type="date" id="end_date" name="end_date"
+           value="<?= Html::e($values['end_date'] ?? '') ?>"
+           aria-invalid="<?= isset($errors['end_date']) ? 'true' : 'false' ?>"
+           aria-describedby="end_date_error"
+           class="h-10 <?= $inputClass('end_date') ?>">
+    <p id="end_date_error" class="mt-1 text-xs text-rose-700 <?= isset($errors['end_date']) ? '' : 'hidden' ?>">
+        <?= Html::e($errors['end_date'] ?? '') ?>
+    </p>
+</div>

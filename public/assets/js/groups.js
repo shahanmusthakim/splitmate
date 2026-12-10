@@ -82,6 +82,7 @@
     if (!addForm || !window.SplitMate) return;
 
     const emailInput = addForm.querySelector('[name="email"]');
+    const effectiveInput = addForm.querySelector('[name="effective_from"]');
     const errorEl = document.getElementById('member_email_error');
     const statusEl = addForm.querySelector('[data-add-member-status]');
     const submitButton = addForm.querySelector('button[type="submit"]');
@@ -98,6 +99,10 @@
         row.querySelector('[data-field="initials"]').textContent = initials(member.full_name);
         row.querySelector('[data-field="full_name"]').textContent = member.full_name; // textContent: no HTML injection
         row.querySelector('[data-field="email"]').textContent = member.email;
+        const effEl = row.querySelector('[data-field="effective_from"]');
+        if (effEl && member.effective_from) {
+            effEl.textContent = `Effective from ${member.effective_from}`;
+        }
         row.querySelectorAll('form[data-action-template]').forEach((form) => {
             form.action = form.getAttribute('data-action-template').replace('__USER_ID__', String(member.user_id));
         });
@@ -117,6 +122,7 @@
         statusEl.classList.add('hidden');
 
         const email = emailInput.value.trim();
+        const effective_from = effectiveInput ? effectiveInput.value.trim() : '';
         if (!email) {
             showFieldError(emailInput, errorEl, 'Email address is required.');
             emailInput.focus();
@@ -135,14 +141,14 @@
         try {
             const data = await window.SplitMate.request(addForm.action, {
                 method: 'POST',
-                body: JSON.stringify({ email }),
+                body: JSON.stringify({ email, effective_from }),
             });
             appendMemberRow(data.member);
             emailInput.value = '';
             statusEl.textContent = data.message;
             statusEl.classList.remove('hidden');
         } catch (error) {
-            const fieldMessage = error.payload?.error?.fields?.email;
+            const fieldMessage = error.payload?.error?.fields?.email || error.payload?.error?.fields?.effective_from;
             showFieldError(emailInput, errorEl, fieldMessage || error.message || 'Could not add the member. Please try again.');
             emailInput.focus();
         } finally {
