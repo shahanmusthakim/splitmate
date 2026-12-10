@@ -9,10 +9,13 @@ use App\Helpers\Money;
 use App\Models\Expense;
 use App\Models\ExpenseSplit;
 use App\Models\GroupDeposit;
+use App\Models\GroupMember;
+use App\Models\IndividualExpense;
 use App\Models\Settlement;
 
 /**
- * Generates spreadsheet-safe CSV exports of a group's deposit, expense, and settlement history.
+ * Generates spreadsheet-safe CSV exports of a group's active deposit,
+ * expense, individual charge, and settlement history respecting role privacy.
  */
 final class ExportService
 {
@@ -21,23 +24,26 @@ final class ExportService
     private ExpenseSplit $splits;
     private Settlement $settlements;
     private GroupDeposit $deposits;
+    private IndividualExpense $individualExpenses;
 
     public function __construct(
         ?GroupService $groupService = null,
         ?Expense $expenses = null,
         ?ExpenseSplit $splits = null,
         ?Settlement $settlements = null,
-        ?GroupDeposit $deposits = null
+        ?GroupDeposit $deposits = null,
+        ?IndividualExpense $individualExpenses = null
     ) {
         $this->groupService = $groupService ?? new GroupService();
         $this->expenses = $expenses ?? new Expense();
         $this->splits = $splits ?? new ExpenseSplit();
         $this->settlements = $settlements ?? new Settlement();
         $this->deposits = $deposits ?? new GroupDeposit();
+        $this->individualExpenses = $individualExpenses ?? new IndividualExpense();
     }
 
     /**
-     * Export all deposits, expenses, and settlements in $groupId after verifying active membership.
+     * Export active deposits, expenses, settlements, and visible individual charges in $groupId.
      *
      * @return array{filename: string, content: string, row_count: int}
      */
@@ -46,29 +52,39 @@ final class ExportService
         $context = $this->groupService->requireMember($groupId, $actorId);
         $group = $context['group'];
         $currency = (string) ($group['currency_code'] ?? 'USD');
+        $isAdmin = $context['membership']['role'] === GroupMember::ROLE_ADMIN;
 
         $expenseRows = $this->expenses->allForGroup($groupId);
         $expenseIds = array_map(static fn (array $e): int => (int) $e['id'], $expenseRows);
         $splitsByExpense = $this->splits->forExpenses($expenseIds);
         $settlementRows = $this->settlements->allForGroup($groupId);
         $depositRows = $this->deposits->allForGroup($groupId);
+        $individualRows = $this->individualExpenses->listForGroup(
+            $groupId,
+            $isAdmin ? null : $actorId,
+            null,
+            false,
+            200
+        );
 
         $entries = [];
 
         foreach ($depositRows as $deposit) {
             $depositAmount = Money::toDecimal(Money::fromDecimalString((string) $deposit['amount']));
+            $notePart = (string) (($deposit['note'] ?? '') !== '' ? $deposit['note'] : 'Group pool deposit');
+            $methodPart = !empty($deposit['payment_method']) ? ' [' . $deposit['payment_method'] . ']' : '';
             $entries[] = [
                 'sort_date' => (string) $deposit['deposit_date'],
                 'sort_type' => 0,
                 'row'       => [
                     'Deposit',
                     (string) $deposit['deposit_date'],
-                    (string) (($deposit['note'] ?? '') !== '' ? $deposit['note'] : 'Group pool deposit'),
+                    $notePart . $methodPart,
                     $depositAmount,
                     $currency,
                     (string) $deposit['member_name'],
                     'Group Balance',
-                    'Deposited',
+                    !empty($deposit['period_key']) ? 'Deposited (' . $deposit['period_key'] . ')' : 'Deposited',
                 ],
             ];
         }
@@ -104,12 +120,31 @@ final class ExportService
             ];
         }
 
+        foreach ($individualRows as $ind) {
+            $indAmount = Money::toDecimal(Money::fromDecimalString((string) $ind['amount']));
+            $typeLabel = ucfirst(str_replace('_', ' ', (string) ($ind['expense_type'] ?? 'extra_bill')));
+            $entries[] = [
+                'sort_date' => (string) $ind['expense_date'],
+                'sort_type' => 2,
+                'row'       => [
+                    'Individual Charge',
+                    (string) $ind['expense_date'],
+                    "[{$typeLabel}] " . (string) $ind['description'],
+                    $indAmount,
+                    $currency,
+                    (string) $ind['member_name'],
+                    'Individual Member',
+                    !empty($ind['period_key']) ? (string) $ind['period_key'] : 'Recorded',
+                ],
+            ];
+        }
+
         foreach ($settlementRows as $settlement) {
             $statusLabel = $settlement['status'] === Settlement::STATUS_CONFIRMED ? 'Confirmed' : 'Pending';
             $settlementAmount = Money::toDecimal(Money::fromDecimalString((string) $settlement['amount']));
             $entries[] = [
                 'sort_date' => (string) $settlement['settlement_date'],
-                'sort_type' => 2,
+                'sort_type' => 3,
                 'row'       => [
                     'Settlement',
                     (string) $settlement['settlement_date'],
