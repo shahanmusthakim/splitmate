@@ -91,7 +91,7 @@ final class AuthService
 
         $user = $this->users->findByEmailWithPassword($email);
 
-        if ($user === null || !password_verify($password, (string) $user['password_hash'])) {
+        if ($user === null || empty($user['password_hash']) || !password_verify($password, (string) $user['password_hash'])) {
             return [
                 'success' => false,
                 'user_id' => null,
@@ -146,17 +146,21 @@ final class AuthService
      */
     public function changePassword(int $userId, array $input): array
     {
-        $errors = Validator::validatePasswordChange($input);
-        if ($errors !== []) {
-            return ['success' => false, 'errors' => $errors];
-        }
-
         $user = $this->users->findByIdWithPassword($userId);
         if ($user === null) {
             return ['success' => false, 'errors' => ['current_password' => 'Account could not be verified.']];
         }
 
-        if (!password_verify((string) $input['current_password'], (string) $user['password_hash'])) {
+        $hasExistingPassword = is_string($user['password_hash'] ?? null) && $user['password_hash'] !== '';
+        $errors = $hasExistingPassword
+            ? Validator::validatePasswordChange($input)
+            : Validator::validatePasswordSet($input);
+
+        if ($errors !== []) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        if ($hasExistingPassword && !password_verify((string) $input['current_password'], (string) $user['password_hash'])) {
             return [
                 'success' => false,
                 'errors'  => ['current_password' => 'Your current password is incorrect.'],

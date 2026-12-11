@@ -1,0 +1,17 @@
+{
+    "name": "splitmate/splitmate",
+    "description": "SplitMate - Group Deposit, Expense & Fund Management System",
+    "type": "project",
+    "require": {
+        "php": ">=8.0",
+        "google/apiclient": "^2.18"
+    },
+    "config": {
+        "sort-packages": true,
+        "audit": {
+            "ignore": {
+                "PKSA-y2cr-5h3j-g3ys": "Disputed HMAC secret-length advisory in firebase/php-jwt v6; Google OAuth ID token verification uses asymmetric RS256 JWKS keys."
+            }
+        }
+    }
+}

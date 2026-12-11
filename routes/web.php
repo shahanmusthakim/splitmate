@@ -8,19 +8,18 @@ use App\Controllers\DepositController;
 use App\Controllers\ExpenseController;
 use App\Controllers\ExportController;
 use App\Controllers\FinancialPeriodController;
+use App\Controllers\GoogleAuthController;
 use App\Controllers\GroupController;
 use App\Controllers\HomeController;
 use App\Controllers\IndividualExpenseController;
 use App\Controllers\NotificationController;
 use App\Controllers\ProfileController;
-use App\Controllers\SettlementController;
 use App\Core\Router;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\GuestMiddleware;
 
 /*
  * Web page routes.
- * Groups, expenses, settlements, and dashboard routes will be added in Phases 6-9.
  */
 return static function (Router $router): void {
     $router->get('/', [HomeController::class, 'index']);
@@ -30,6 +29,8 @@ return static function (Router $router): void {
     $router->post('/signup', [AuthController::class, 'signup'], [GuestMiddleware::class]);
     $router->get('/login', [AuthController::class, 'showLogin'], [GuestMiddleware::class]);
     $router->post('/login', [AuthController::class, 'login'], [GuestMiddleware::class]);
+    $router->get('/auth/google', [GoogleAuthController::class, 'redirectToGoogle'], [GuestMiddleware::class]);
+    $router->get('/auth/google/callback', [GoogleAuthController::class, 'callback']);
 
     // Authenticated routes
     $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
@@ -37,6 +38,8 @@ return static function (Router $router): void {
     $router->get('/profile', [ProfileController::class, 'show'], [AuthMiddleware::class]);
     $router->post('/profile', [ProfileController::class, 'update'], [AuthMiddleware::class]);
     $router->post('/profile/password', [ProfileController::class, 'updatePassword'], [AuthMiddleware::class]);
+    $router->post('/profile/google/connect', [GoogleAuthController::class, 'connect'], [AuthMiddleware::class]);
+    $router->post('/profile/google/disconnect', [GoogleAuthController::class, 'disconnect'], [AuthMiddleware::class]);
 
     // In-app Notifications inbox
     $router->get('/notifications', [NotificationController::class, 'index'], [AuthMiddleware::class]);
@@ -84,10 +87,6 @@ return static function (Router $router): void {
     $router->post('/groups/{id}/expenses/{expenseId}', [ExpenseController::class, 'update'], $auth);
     $router->post('/groups/{id}/expenses/{expenseId}/reverse', [ExpenseController::class, 'reverse'], $auth);
     $router->post('/groups/{id}/expenses/{expenseId}/delete', [ExpenseController::class, 'destroy'], $auth);
-
-    // Settlements (authenticated; group membership & debt limits enforced in SettlementService)
-    $router->get('/settlements', [SettlementController::class, 'index'], $auth);
-    $router->post('/groups/{id}/settlements', [SettlementController::class, 'store'], $auth);
 
     // CSV Export (authenticated; active group membership enforced in ExportService)
     $router->get('/groups/{id}/export', [ExportController::class, 'groupCsv'], $auth);

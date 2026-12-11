@@ -9,6 +9,7 @@ use App\Core\Request;
 use App\Core\Session;
 use App\Core\View;
 use App\Services\AuthService;
+use App\Services\GoogleOAuthService;
 
 /**
  * Handles user registration, login, and logout.
@@ -16,18 +17,21 @@ use App\Services\AuthService;
 final class AuthController extends BaseController
 {
     private AuthService $auth;
+    private GoogleOAuthService $google;
 
-    public function __construct(?AuthService $auth = null)
+    public function __construct(?AuthService $auth = null, ?GoogleOAuthService $google = null)
     {
         $this->auth = $auth ?? new AuthService();
+        $this->google = $google ?? new GoogleOAuthService();
     }
 
     public function showSignup(Request $request): void
     {
         View::render('auth/signup', [
-            'title'  => 'Sign up — ' . Config::get('app.name', 'SplitMate'),
-            'errors' => Session::pullErrors(),
-            'old'    => Session::pullOldInput(),
+            'title'         => 'Sign up — ' . Config::get('app.name', 'SplitMate'),
+            'errors'        => Session::pullErrors(),
+            'old'           => Session::pullOldInput(),
+            'googleEnabled' => $this->google->isConfigured(),
         ]);
     }
 
@@ -53,9 +57,10 @@ final class AuthController extends BaseController
     public function showLogin(Request $request): void
     {
         View::render('auth/login', [
-            'title'  => 'Log in — ' . Config::get('app.name', 'SplitMate'),
-            'errors' => Session::pullErrors(),
-            'old'    => Session::pullOldInput(),
+            'title'         => 'Log in — ' . Config::get('app.name', 'SplitMate'),
+            'errors'        => Session::pullErrors(),
+            'old'           => Session::pullOldInput(),
+            'googleEnabled' => $this->google->isConfigured(),
         ]);
     }
 

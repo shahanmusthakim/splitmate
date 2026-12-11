@@ -110,6 +110,31 @@ final class User
         return (int) $this->db()->lastInsertId();
     }
 
+    public function createWithoutPassword(string $fullName, string $email): int
+    {
+        $stmt = $this->db()->prepare(
+            'INSERT INTO users (full_name, email, password_hash)
+             VALUES (:full_name, :email, NULL)'
+        );
+        $stmt->execute([
+            'full_name' => trim($fullName),
+            'email'     => strtolower(trim($email)),
+        ]);
+
+        return (int) $this->db()->lastInsertId();
+    }
+
+    public function hasPassword(int $id): bool
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT password_hash FROM users WHERE id = :id LIMIT 1'
+        );
+        $stmt->execute(['id' => $id]);
+        $hash = $stmt->fetchColumn();
+
+        return is_string($hash) && $hash !== '';
+    }
+
     public function updateName(int $id, string $fullName): bool
     {
         $stmt = $this->db()->prepare(

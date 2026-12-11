@@ -13,6 +13,8 @@ use App\Helpers\Html;
             <p class="text-sm text-slate-500">Start splitting shared expenses with your group.</p>
         </div>
 
+        <?php require BASE_PATH . '/views/partials/google-button.php'; ?>
+
         <form method="POST" action="<?= Html::e(Url::to('/signup')) ?>" data-validate-form="signup" novalidate class="space-y-4">
             <?= Html::csrfField() ?>
 

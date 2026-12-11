@@ -12,7 +12,20 @@ namespace App\Core;
  */
 final class Logger
 {
-    private const SENSITIVE_KEYS = ['password', 'password_hash', 'db_password', 'token', '_csrf', 'secret'];
+    private const SENSITIVE_KEYS = [
+        'password',
+        'password_hash',
+        'db_password',
+        'token',
+        '_csrf',
+        'secret',
+        'client_secret',
+        'id_token',
+        'access_token',
+        'refresh_token',
+        'code',
+        'state',
+    ];
 
     private static string $directory = '';
 

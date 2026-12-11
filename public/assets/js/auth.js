@@ -163,4 +163,22 @@
             }
         });
     });
+
+    // Loading state during Google OAuth redirect
+    document.querySelectorAll('[data-google-auth-btn]').forEach((el) => {
+        const setBusy = () => {
+            el.setAttribute('aria-busy', 'true');
+            el.classList.add('opacity-75', 'pointer-events-none');
+            const label = el.querySelector('[data-google-auth-label]');
+            if (label) {
+                label.textContent = 'Connecting to Google...';
+            }
+        };
+
+        if (el.tagName === 'BUTTON' && el.form) {
+            el.form.addEventListener('submit', setBusy);
+        } else {
+            el.addEventListener('click', setBusy);
+        }
+    });
 })();

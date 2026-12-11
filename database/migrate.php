@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Safely upgrades an existing MySQL 8.0+ or MariaDB 10.4+ database without
  * failing on already-applied columns, indexes, or foreign keys, and preserves
- * all historical user, group, deposit, expense, and settlement data.
+ * all historical user, group, deposit, expense, and membership data.
  *
  * Usage: php database/migrate.php
  */
@@ -422,6 +422,57 @@ try {
     }
     fwrite(STDERR, "[FAIL] Backfill failed: " . $e->getMessage() . "\n");
     exit(1);
+}
+
+// 7. Safely remove settlements table (archive rows first if any non-empty historical rows exist)
+if ($tableExists('settlements')) {
+    $sCount = (int) $pdo->query('SELECT COUNT(*) FROM `settlements`')->fetchColumn();
+    if ($sCount > 0) {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS `_archived_settlements` LIKE `settlements`');
+        $pdo->exec('INSERT IGNORE INTO `_archived_settlements` SELECT * FROM `settlements`');
+        echo "[OK] Archived {$sCount} settlement row(s) into `_archived_settlements`.\n";
+    }
+    $pdo->exec('DROP TABLE `settlements`');
+    echo "[OK] Dropped `settlements` table cleanly.\n";
+} else {
+    echo "[SKIP] `settlements` table already removed.\n";
+}
+
+// 8. Google OAuth 2.0 schema additions (nullable password_hash + oauth_accounts)
+$colStmt = $pdo->prepare(
+    'SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = :db AND TABLE_NAME = :tbl AND COLUMN_NAME = :col'
+);
+$colStmt->execute(['db' => $dbName, 'tbl' => 'users', 'col' => 'password_hash']);
+if ($colStmt->fetchColumn() === 'NO') {
+    $pdo->exec('ALTER TABLE `users` MODIFY COLUMN `password_hash` VARCHAR(255) NULL DEFAULT NULL');
+    echo "[OK] Altered `users.password_hash` to allow NULL for OAuth accounts.\n";
+} else {
+    echo "[SKIP] `users.password_hash` already allows NULL.\n";
+}
+
+if (!$tableExists('oauth_accounts')) {
+    $pdo->exec(
+        "CREATE TABLE `oauth_accounts` (
+            `id`               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `user_id`          INT UNSIGNED NOT NULL,
+            `provider`         VARCHAR(32)  NOT NULL DEFAULT 'google',
+            `provider_user_id` VARCHAR(255) NOT NULL,
+            `provider_email`   VARCHAR(255) NOT NULL,
+            `created_at`       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            `updated_at`       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uk_oauth_provider_user` (`provider`, `provider_user_id`),
+            UNIQUE KEY `uk_oauth_user_provider` (`user_id`, `provider`),
+            INDEX `idx_oauth_user_id` (`user_id`),
+            CONSTRAINT `fk_oauth_accounts_user`
+                FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+                ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    echo "[OK] Created `oauth_accounts` table.\n";
+} else {
+    echo "[SKIP] `oauth_accounts` table already exists.\n";
 }
 
 echo "Migration finished successfully.\n";

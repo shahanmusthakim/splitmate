@@ -24,7 +24,13 @@ return [
     'session'  => [
         'driver'   => Env::get('SESSION_DRIVER', $isVercelRemoteDb ? 'database' : 'file'),
         'name'     => Env::get('SESSION_NAME', 'splitmate_session'),
-        // Strict: the cookie is never sent on cross-site requests (CSRF defence in depth).
-        'samesite' => Env::get('SESSION_SAMESITE', 'Strict'),
+        // Lax: blocks cross-site POST CSRF while preserving session cookie on OAuth GET callbacks.
+        'samesite' => Env::get('SESSION_SAMESITE', 'Lax'),
+    ],
+
+    'google'   => [
+        'client_id'     => Env::get('GOOGLE_CLIENT_ID', ''),
+        'client_secret' => Env::get('GOOGLE_CLIENT_SECRET', ''),
+        'redirect_uri'  => Env::get('GOOGLE_REDIRECT_URI', ''),
     ],
 ];

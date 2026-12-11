@@ -13,6 +13,8 @@ use App\Helpers\Html;
             <p class="text-sm text-slate-500">Log in to view your profile and shared expenses.</p>
         </div>
 
+        <?php require BASE_PATH . '/views/partials/google-button.php'; ?>
+
         <form method="POST" action="<?= Html::e(Url::to('/login')) ?>" data-validate-form="login" novalidate class="space-y-4">
             <?= Html::csrfField() ?>
 

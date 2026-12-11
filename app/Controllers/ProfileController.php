@@ -10,7 +10,9 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Session;
 use App\Core\View;
+use App\Models\User;
 use App\Services\AuthService;
+use App\Services\GoogleOAuthService;
 
 /**
  * Displays and updates the authenticated user's profile and password.
@@ -18,10 +20,17 @@ use App\Services\AuthService;
 final class ProfileController extends BaseController
 {
     private AuthService $auth;
+    private GoogleOAuthService $google;
+    private User $users;
 
-    public function __construct(?AuthService $auth = null)
-    {
+    public function __construct(
+        ?AuthService $auth = null,
+        ?GoogleOAuthService $google = null,
+        ?User $users = null
+    ) {
         $this->auth = $auth ?? new AuthService();
+        $this->google = $google ?? new GoogleOAuthService();
+        $this->users = $users ?? new User();
     }
 
     public function show(Request $request): void
@@ -31,11 +40,16 @@ final class ProfileController extends BaseController
             throw new HttpException(401);
         }
 
+        $userId = (int) $user['id'];
+
         View::render('profile/show', [
-            'title'  => 'Profile — ' . Config::get('app.name', 'SplitMate'),
-            'user'   => $user,
-            'errors' => Session::pullErrors(),
-            'old'    => Session::pullOldInput(),
+            'title'         => 'Profile — ' . Config::get('app.name', 'SplitMate'),
+            'user'          => $user,
+            'hasPassword'   => $this->users->hasPassword($userId),
+            'googleAccount' => $this->google->getLinkedAccount($userId),
+            'googleEnabled' => $this->google->isConfigured(),
+            'errors'        => Session::pullErrors(),
+            'old'           => Session::pullOldInput(),
         ]);
     }
 

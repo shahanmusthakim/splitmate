@@ -7,11 +7,29 @@ Table users {
     id            int [pk, increment, note: 'Auto-incrementing primary key']
     full_name     varchar(100) [not null, note: 'User display name']
     email         varchar(255) [not null, unique, note: 'Login email, must be unique']
-    password_hash varchar(255) [not null, note: 'Bcrypt hash via password_hash()']
+    password_hash varchar(255) [null, note: 'Bcrypt hash via password_hash(); NULL for OAuth-only accounts until set']
     created_at    timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Account creation time']
     updated_at    timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Last profile update time']
 
     Note: 'Registered user accounts. Email is the unique identifier for login.'
+}
+
+Table oauth_accounts {
+    id               int [pk, increment, note: 'Auto-incrementing primary key']
+    user_id          int [not null, ref: > users.id, note: 'FK to users.id']
+    provider         varchar(32) [not null, default: 'google', note: 'OAuth provider name']
+    provider_user_id varchar(255) [not null, note: 'Immutable provider subject identifier (sub)']
+    provider_email   varchar(255) [not null, note: 'Verified email reported by provider at link time']
+    created_at       timestamp [not null, default: `CURRENT_TIMESTAMP`]
+    updated_at       timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+    indexes {
+        (provider, provider_user_id) [unique, name: 'uk_oauth_provider_user']
+        (user_id, provider) [unique, name: 'uk_oauth_user_provider']
+        user_id [name: 'idx_oauth_user_id']
+    }
+
+    Note: 'Linked third-party OAuth identities (e.g., Google sub).'
 }
 
 Table groups {
@@ -123,25 +141,6 @@ Table expense_splits {
     }
 
     Note: 'Per-participant share of each expense. Sum of all splits for an expense must equal the expense amount.'
-}
-
-Table settlements {
-    id              int [pk, increment, note: 'Auto-incrementing primary key']
-    group_id        int [not null, ref: > groups.id, note: 'FK to groups.id — CASCADE on delete']
-    paid_by         int [not null, ref: > users.id, note: 'FK to users.id — the person paying off debt']
-    paid_to         int [not null, ref: > users.id, note: 'FK to users.id — the person receiving payment']
-    amount          decimal(10,2) [not null, note: 'Settlement amount, must be > 0']
-    settlement_date date [not null, note: 'When the settlement occurred']
-    created_by      int [not null, ref: > users.id, note: 'FK to users.id — who recorded this settlement']
-    status          enum('confirmed','pending') [not null, default: 'confirmed', note: 'Settlement status']
-    created_at      timestamp [not null, default: `CURRENT_TIMESTAMP`, note: 'Record creation time']
-
-    indexes {
-        group_id [name: 'idx_settlements_group', note: 'Find all settlements in a group']
-        (group_id, paid_by, paid_to) [name: 'idx_settlements_group_users', note: 'Balance queries between two users']
-    }
-
-    Note: 'Payments between members to settle outstanding debts. Amount must not exceed the outstanding balance.'
 }
 
 Table group_deposits {

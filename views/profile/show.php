@@ -4,8 +4,14 @@ use App\Core\Url;
 use App\Helpers\Html;
 
 /** @var array<string, mixed> $user */
+/** @var bool $hasPassword */
+/** @var array<string, mixed>|null $googleAccount */
+/** @var bool $googleEnabled */
 /** @var array<string, string> $errors */
 /** @var array<string, string> $old */
+$hasPassword = $hasPassword ?? true;
+$googleAccount = $googleAccount ?? null;
+$googleEnabled = $googleEnabled ?? false;
 
 $nameParts = preg_split('/\s+/', trim((string) ($user['full_name'] ?? 'U'))) ?: ['U'];
 $initials = '';
@@ -77,16 +83,21 @@ $memberSince = !empty($user['created_at']) ? date('M j, Y', strtotime((string) $
             </form>
         </div>
 
-        <!-- Change Password Card -->
+        <!-- Change / Set Password Card -->
         <div class="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
             <div class="border-b border-slate-200 pb-4">
-                <h2 class="text-lg font-semibold text-slate-900">Change password</h2>
-                <p class="text-sm text-slate-500">Enter your current password to set a new one.</p>
+                <h2 class="text-lg font-semibold text-slate-900"><?= $hasPassword ? 'Change password' : 'Set a password' ?></h2>
+                <p class="text-sm text-slate-500">
+                    <?= $hasPassword
+                        ? 'Enter your current password to set a new one.'
+                        : 'Add a local password so you can also log in with email and password or unlink Google safely.' ?>
+                </p>
             </div>
 
             <form method="POST" action="<?= Html::e(Url::to('/profile/password')) ?>" data-validate-form="password" novalidate class="space-y-4">
                 <?= Html::csrfField() ?>
 
+                <?php if ($hasPassword): ?>
                 <div>
                     <label for="current_password" class="block text-sm font-medium text-slate-700">
                         Current password <span class="text-rose-600" aria-hidden="true">*</span>
@@ -111,6 +122,7 @@ $memberSince = !empty($user['created_at']) ? date('M j, Y', strtotime((string) $
                         <?= Html::e($errors['current_password'] ?? '') ?>
                     </p>
                 </div>
+                <?php endif; ?>
 
                 <div>
                     <label for="new_password" class="block text-sm font-medium text-slate-700">
@@ -172,9 +184,73 @@ $memberSince = !empty($user['created_at']) ? date('M j, Y', strtotime((string) $
 
                 <button type="submit"
                         class="inline-flex h-10 items-center justify-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
-                    Update password
+                    <?= $hasPassword ? 'Update password' : 'Set password' ?>
                 </button>
             </form>
+        </div>
+
+        <!-- Connected Accounts (Google OAuth) -->
+        <div class="rounded-xl border border-slate-200 bg-white p-6 space-y-4 lg:col-span-2">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z"/>
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-semibold text-slate-900">Google Account</h2>
+                            <?php if ($googleAccount !== null): ?>
+                                <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                                    Connected
+                                </span>
+                            <?php else: ?>
+                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                                    Not connected
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <p class="text-sm text-slate-500">
+                            <?php if ($googleAccount !== null): ?>
+                                Linked to <span class="font-medium text-slate-700"><?= Html::e((string) $googleAccount['provider_email']) ?></span>
+                            <?php elseif ($googleEnabled): ?>
+                                Connect your Google account for one-click sign-in.
+                            <?php else: ?>
+                                Google Sign-In is not configured in the server environment.
+                            <?php endif; ?>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col items-start gap-1.5 sm:items-end">
+                    <?php if ($googleAccount !== null): ?>
+                        <form method="POST" action="<?= Html::e(Url::to('/profile/google/disconnect')) ?>">
+                            <?= Html::csrfField() ?>
+                            <button type="submit"
+                                    <?= $hasPassword ? '' : 'disabled' ?>
+                                    class="inline-flex h-9 items-center justify-center rounded-lg border border-rose-300 bg-white px-3.5 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">
+                                Disconnect Google
+                            </button>
+                        </form>
+                        <?php if (!$hasPassword): ?>
+                            <p class="text-xs text-amber-700">Set a local password above before disconnecting Google.</p>
+                        <?php endif; ?>
+                    <?php elseif ($googleEnabled): ?>
+                        <form method="POST" action="<?= Html::e(Url::to('/profile/google/connect')) ?>">
+                            <?= Html::csrfField() ?>
+                            <button type="submit"
+                                    data-google-auth-btn
+                                    class="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                <span data-google-auth-label>Connect Google</span>
+                            </button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            </div>
         </div>
     </div>
 </section>

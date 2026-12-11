@@ -7,11 +7,11 @@
 -- ============================================================
 
 -- Drop existing tables in reverse dependency order
+DROP TABLE IF EXISTS `oauth_accounts`;
 DROP TABLE IF EXISTS `notifications`;
 DROP TABLE IF EXISTS `audit_logs`;
 DROP TABLE IF EXISTS `individual_expenses`;
 DROP TABLE IF EXISTS `group_deposits`;
-DROP TABLE IF EXISTS `settlements`;
 DROP TABLE IF EXISTS `expense_splits`;
 DROP TABLE IF EXISTS `expenses`;
 DROP TABLE IF EXISTS `membership_history`;
@@ -29,12 +29,31 @@ CREATE TABLE `users` (
     `id`            INT UNSIGNED    NOT NULL AUTO_INCREMENT,
     `full_name`     VARCHAR(100)    NOT NULL,
     `email`         VARCHAR(255)    NOT NULL,
-    `password_hash` VARCHAR(255)    NOT NULL,
+    `password_hash` VARCHAR(255)    NULL DEFAULT NULL,
     `created_at`    TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`    TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_users_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `oauth_accounts` (
+    `id`               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`          INT UNSIGNED NOT NULL,
+    `provider`         VARCHAR(32)  NOT NULL DEFAULT 'google',
+    `provider_user_id` VARCHAR(255) NOT NULL,
+    `provider_email`   VARCHAR(255) NOT NULL,
+    `created_at`       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_oauth_provider_user` (`provider`, `provider_user_id`),
+    UNIQUE KEY `uk_oauth_user_provider` (`user_id`, `provider`),
+    INDEX `idx_oauth_user_id` (`user_id`),
+
+    CONSTRAINT `fk_oauth_accounts_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+        ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
@@ -313,63 +332,7 @@ CREATE TABLE `expense_splits` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
--- 6. SETTLEMENTS
--- Records payments made between group members to settle debts.
--- ============================================================
-CREATE TABLE `settlements` (
-    `id`              INT UNSIGNED                        NOT NULL AUTO_INCREMENT,
-    `group_id`        INT UNSIGNED                        NOT NULL,
-    `paid_by`         INT UNSIGNED                        NOT NULL,
-    `paid_to`         INT UNSIGNED                        NOT NULL,
-    `amount`          DECIMAL(10,2)                       NOT NULL,
-    `settlement_date` DATE                                NOT NULL,
-    `created_by`      INT UNSIGNED                        NOT NULL,
-    `status`          ENUM('confirmed', 'pending')        NOT NULL DEFAULT 'confirmed',
-    `created_at`      TIMESTAMP                           NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    PRIMARY KEY (`id`),
-
-    -- Settlement amount must be positive.
-    CONSTRAINT `chk_settlements_amount_positive`
-        CHECK (`amount` > 0),
-
-    -- Payer and recipient must be different people.
-    CONSTRAINT `chk_settlements_different_users`
-        CHECK (`paid_by` != `paid_to`),
-
-    -- Deleting a group removes all its settlements (BR-09).
-    CONSTRAINT `fk_settlements_group`
-        FOREIGN KEY (`group_id`) REFERENCES `groups` (`id`)
-        ON DELETE CASCADE
-        ON UPDATE CASCADE,
-
-    -- The payer must be a valid user.
-    CONSTRAINT `fk_settlements_paid_by`
-        FOREIGN KEY (`paid_by`) REFERENCES `users` (`id`)
-        ON DELETE RESTRICT
-        ON UPDATE CASCADE,
-
-    -- The recipient must be a valid user.
-    CONSTRAINT `fk_settlements_paid_to`
-        FOREIGN KEY (`paid_to`) REFERENCES `users` (`id`)
-        ON DELETE RESTRICT
-        ON UPDATE CASCADE,
-
-    -- The creator must be a valid user.
-    CONSTRAINT `fk_settlements_created_by`
-        FOREIGN KEY (`created_by`) REFERENCES `users` (`id`)
-        ON DELETE RESTRICT
-        ON UPDATE CASCADE,
-
-    -- Index for "find all settlements in a group".
-    INDEX `idx_settlements_group` (`group_id`),
-
-    -- Composite index for balance queries between two users in a group.
-    INDEX `idx_settlements_group_users` (`group_id`, `paid_by`, `paid_to`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ============================================================
--- 7. SESSIONS (Database-backed PHP sessions for serverless/Vercel)
+-- 6. SESSIONS (Database-backed PHP sessions for serverless/Vercel)
 -- ============================================================
 CREATE TABLE `sessions` (
     `id`            VARCHAR(128) NOT NULL,
