@@ -157,3 +157,132 @@
         }
     });
 })();
+
+// Group Details Tab Navigation (Overview / Transactions / Members / Reports)
+(function () {
+    const root = document.querySelector('[data-group-tabs-root]');
+    if (!root) return;
+
+    const tabs = Array.from(root.querySelectorAll('[data-tab-target]'));
+    const panels = Array.from(root.querySelectorAll('[data-tab-panel]'));
+    if (!tabs.length || !panels.length) return;
+
+    function activateTab(targetName, updateHash) {
+        const valid = tabs.some((t) => t.getAttribute('data-tab-target') === targetName);
+        const active = valid ? targetName : 'overview';
+
+        tabs.forEach((tab) => {
+            const isActive = tab.getAttribute('data-tab-target') === active;
+            tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            tab.setAttribute('tabindex', isActive ? '0' : '-1');
+        });
+
+        panels.forEach((panel) => {
+            const isMatch = panel.getAttribute('data-tab-panel') === active;
+            panel.hidden = !isMatch;
+        });
+
+        if (updateHash && history.replaceState) {
+            history.replaceState(null, '', '#' + active);
+        }
+    }
+
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => {
+            activateTab(tab.getAttribute('data-tab-target'), true);
+        });
+
+        tab.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            e.preventDefault();
+            const nextIndex = e.key === 'ArrowRight'
+                ? (index + 1) % tabs.length
+                : (index - 1 + tabs.length) % tabs.length;
+            tabs[nextIndex].focus();
+            activateTab(tabs[nextIndex].getAttribute('data-tab-target'), true);
+        });
+    });
+
+    const hash = window.location.hash.replace('#', '');
+    const params = new URLSearchParams(window.location.search);
+    if (hash && tabs.some((t) => t.getAttribute('data-tab-target') === hash)) {
+        activateTab(hash, false);
+    } else if (params.has('q') || params.has('page')) {
+        activateTab('transactions', false);
+    } else {
+        activateTab('overview', false);
+    }
+
+    // Member Deposit History Modal
+    const modal = document.getElementById('member-history-modal');
+    const modalTitle = document.getElementById('member-history-modal-title');
+    const modalList = document.getElementById('member-history-modal-list');
+    if (modal && modalTitle && modalList) {
+        let lastTrigger = null;
+        const closeModal = () => {
+            modal.hidden = true;
+            if (lastTrigger) lastTrigger.focus();
+        };
+
+        document.querySelectorAll('[data-member-history-btn]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                lastTrigger = btn;
+                const name = btn.getAttribute('data-member-name') || 'Member';
+                let items = [];
+                try {
+                    items = JSON.parse(btn.getAttribute('data-member-history') || '[]');
+                } catch (_) {
+                    items = [];
+                }
+
+                modalTitle.textContent = `${name} — Deposit History`;
+                modalList.innerHTML = '';
+
+                if (!items.length) {
+                    const empty = document.createElement('li');
+                    empty.className = 'py-6 text-center text-slate-500';
+                    empty.textContent = 'No deposits recorded.';
+                    modalList.appendChild(empty);
+                } else {
+                    items.forEach((item) => {
+                        const li = document.createElement('li');
+                        li.className = 'flex items-center justify-between gap-3 py-3';
+
+                        const left = document.createElement('div');
+                        const dateEl = document.createElement('p');
+                        dateEl.className = 'font-medium text-slate-900 tabular-nums';
+                        dateEl.textContent = item.date + (item.method ? ` · ${item.method}` : '');
+                        left.appendChild(dateEl);
+
+                        if (item.note) {
+                            const noteEl = document.createElement('p');
+                            noteEl.className = 'text-xs text-slate-500';
+                            noteEl.textContent = item.note;
+                            left.appendChild(noteEl);
+                        }
+
+                        const amtEl = document.createElement('span');
+                        amtEl.className = 'font-semibold tabular-nums text-emerald-700';
+                        amtEl.textContent = item.amount;
+
+                        li.appendChild(left);
+                        li.appendChild(amtEl);
+                        modalList.appendChild(li);
+                    });
+                }
+
+                modal.hidden = false;
+            });
+        });
+
+        modal.querySelectorAll('[data-close-history-modal]').forEach((el) => {
+            el.addEventListener('click', closeModal);
+        });
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !modal.hidden) closeModal();
+        });
+    }
+})();

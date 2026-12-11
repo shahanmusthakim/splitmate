@@ -101,294 +101,398 @@ $typeLabel = static function (string $type): string {
 };
 $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
 ?>
-<section class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-    <nav aria-label="Breadcrumb" class="text-sm text-slate-500">
-        <a href="<?= Html::e(Url::to('/groups')) ?>" class="hover:text-slate-700 hover:underline">Groups</a>
+<section class="mx-auto max-w-6xl px-4 py-6 sm:py-8 sm:px-6 lg:px-8 space-y-6" data-group-tabs-root>
+    <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+        <a href="<?= Html::e(Url::to('/groups')) ?>" class="hover:text-slate-800 transition-colors">Groups</a>
         <span aria-hidden="true">/</span>
-        <span class="text-slate-700"><?= Html::e($group['name']) ?></span>
+        <span class="text-slate-900 truncate"><?= Html::e($group['name']) ?></span>
     </nav>
 
-    <!-- Header -->
-    <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div class="min-w-0 space-y-1">
+    <!-- Compact Fintech Group Header -->
+    <div class="sm-card p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div class="min-w-0 space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h1 class="text-2xl font-semibold tracking-tight text-slate-900 break-words"><?= Html::e($group['name']) ?></h1>
-                    <?= $badge($isAdmin ? 'admin' : 'member') ?>
-                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                        <?= $isMonthlyGroup ? 'Monthly Group' : 'One-Time Group' ?>
+                    <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 break-words"><?= Html::e($group['name']) ?></h1>
+                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                        <?= $isMonthlyGroup ? 'Monthly' : 'One-time' ?>
                     </span>
                     <?php if ($isGroupClosed): ?>
-                        <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Closed (Read-only)</span>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                            <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+                            Closed
+                        </span>
+                    <?php else: ?>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                            Active
+                        </span>
+                    <?php endif; ?>
+                    <?= $badge($isAdmin ? 'admin' : 'member') ?>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                    <span><span data-member-count class="font-medium text-slate-700"><?= $memberCount ?></span> <span data-member-label><?= $memberCount === 1 ? 'member' : 'members' ?></span></span>
+                    <span>&middot;</span>
+                    <span><?= Html::e($group['currency_code']) ?></span>
+                    <span>&middot;</span>
+                    <span>Started <?= Html::e((string) ($group['start_date'] ?? Html::date($group['created_at']))) ?></span>
+                    <?php if (!empty($group['end_date'])): ?>
+                        <span>&middot;</span>
+                        <span>Ends <?= Html::e((string) $group['end_date']) ?></span>
                     <?php endif; ?>
                 </div>
-                <?php if (!empty($group['description'])): ?>
-                    <p class="text-sm text-slate-600 break-words"><?= Html::e($group['description']) ?></p>
-                <?php endif; ?>
-                <p class="text-xs text-slate-500">
-                    <span data-member-count><?= $memberCount ?></span> <span data-member-label><?= $memberCount === 1 ? 'member' : 'members' ?></span>
-                    &middot; <?= Html::e($group['currency_code']) ?>
-                    &middot; Started <?= Html::e((string) ($group['start_date'] ?? Html::date($group['created_at']))) ?>
-                    <?php if (!empty($group['end_date'])): ?>
-                        &middot; End date <?= Html::e((string) $group['end_date']) ?>
-                    <?php endif; ?>
-                </p>
             </div>
 
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <?php if ($isAdmin && !$isGroupClosed): ?>
                     <a href="<?= Html::e(Url::to($groupUrl . '/expenses/create')) ?>"
-                       class="inline-flex h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
-                        + Add expense
+                       class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
+                        <span>+ Add expense</span>
                     </a>
                 <?php endif; ?>
                 <a href="<?= Html::e(Url::to($groupUrl . '/export')) ?>"
-                   class="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-                    Export CSV
+                   class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                    <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                    <span>Export</span>
                 </a>
                 <?php if ($isAdmin): ?>
                     <a href="<?= Html::e(Url::to($groupUrl . '/edit')) ?>"
-                       class="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                        Edit group
+                       class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                        <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        <span>Edit</span>
                     </a>
                 <?php endif; ?>
                 <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/leave')) ?>"
                       data-confirm="Leave this group? You will lose access to it. Your past expenses and deposits stay in the group history.">
                     <?= Html::csrfField() ?>
                     <button type="submit"
-                            class="inline-flex h-10 items-center rounded-lg border border-rose-200 bg-white px-4 text-sm font-medium text-rose-700 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
-                        Leave group
+                            class="inline-flex h-9 items-center rounded-lg border border-rose-200 bg-white px-3 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
+                        Leave
                     </button>
                 </form>
             </div>
         </div>
+
+        <!-- 4-Tab Navigation -->
+        <div role="tablist" aria-label="Group sections" class="sm-tab-nav -mb-5 sm:-mb-6">
+            <button type="button" role="tab" id="tab-btn-overview" aria-controls="tab-panel-overview" aria-selected="true" data-tab-target="overview" class="sm-tab-btn">
+                Overview
+            </button>
+            <button type="button" role="tab" id="tab-btn-transactions" aria-controls="tab-panel-transactions" aria-selected="false" data-tab-target="transactions" class="sm-tab-btn">
+                Transactions
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums"><?= $totalExpenses + count($depositItems) ?></span>
+            </button>
+            <button type="button" role="tab" id="tab-btn-members" aria-controls="tab-panel-members" aria-selected="false" data-tab-target="members" class="sm-tab-btn">
+                Members
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums"><?= $memberCount ?></span>
+            </button>
+            <button type="button" role="tab" id="tab-btn-reports" aria-controls="tab-panel-reports" aria-selected="false" data-tab-target="reports" class="sm-tab-btn">
+                Reports
+            </button>
+        </div>
     </div>
 
     <?php if ($isGroupClosed): ?>
-        <div class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
-            <p>
-                <strong>This group is closed.</strong> Financial records and membership are read-only.
-                <?= $isAdmin ? 'Reopen the group if additional changes are needed.' : '' ?>
-            </p>
+        <div class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-xs sm:text-sm"><strong>Closed group.</strong> Financial records and membership are read-only.</p>
             <?php if ($isAdmin): ?>
                 <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/reopen')) ?>" class="shrink-0">
                     <?= Html::csrfField() ?>
                     <button type="submit"
-                            class="inline-flex h-9 items-center rounded-lg bg-emerald-600 px-3.5 text-xs font-medium text-white hover:bg-emerald-700">
+                            class="inline-flex h-8 items-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700">
                         Reopen group
                     </button>
                 </form>
             <?php endif; ?>
         </div>
-    <?php elseif (!$isAdmin): ?>
-        <div class="rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-600">
-            <strong class="font-semibold text-slate-800">Member Read-Only Access:</strong>
-            You can view shared group deposits, balance, expense history, monthly reports, and your own individual charges. Only group admins can add, edit, or reverse financial records.
-        </div>
     <?php endif; ?>
 
-    <!-- Group Financial Dashboard (§6) -->
+    <!-- TAB 1: OVERVIEW -->
+    <div id="tab-panel-overview" role="tabpanel" aria-labelledby="tab-btn-overview" data-tab-panel="overview" class="space-y-6">
+
+    <!-- Financial Overview -->
     <?php
     $statTotalDep = (int) ($dashStats['total_deposit_cents'] ?? $totalDepositsCents);
     $statTotalExp = (int) ($dashStats['total_group_expense_cents'] ?? 0);
-    $statPoolExp = (int) ($dashStats['total_pool_expense_cents'] ?? $totalPoolExpensesCents);
-    $statTotalInd = (int) ($dashStats['total_individual_expense_cents'] ?? ($isAdmin ? ($individualData['total_cents'] ?? 0) : ($individualData['my_total_cents'] ?? 0)));
     $statGroupBal = (int) ($dashStats['current_group_balance_cents'] ?? ($statTotalDep - $statTotalExp));
     $statTotalMem = (int) ($dashStats['total_members'] ?? $memberCount);
+    $netByUserId = [];
+    foreach ($memberBalances as $mbRow) {
+        $netByUserId[(int) $mbRow['user_id']] = (int) ($mbRow['net_cents'] ?? 0);
+    }
     ?>
-    <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5" aria-labelledby="group-dash-heading">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 id="group-dash-heading" class="text-lg font-semibold text-slate-900">Group Financial Dashboard</h2>
-                <p class="text-xs text-slate-500">
-                    Real-time deposits, group expenses, shared balance, and individual charges.
-                    <?= $selectedPeriodId !== null ? 'Filtered to selected financial period.' : '' ?>
-                </p>
-            </div>
-            <?php if ($periodSummaries !== []): ?>
-                <form method="GET" action="<?= Html::e(Url::to($groupUrl)) ?>" class="flex items-center gap-2">
-                    <label for="dashboard_period_id" class="text-xs font-medium text-slate-600">Period:</label>
-                    <select id="dashboard_period_id" name="period_id" onchange="this.form.submit()"
-                            class="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="">All periods</option>
-                        <?php foreach ($periodSummaries as $p): ?>
-                            <?php $pid = (int) $p['id']; ?>
-                            <option value="<?= $pid ?>" <?= $selectedPeriodId === $pid ? 'selected' : '' ?>>
-                                <?= Html::e((string) $p['label']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                    <?php if ($selectedPeriodId !== null): ?>
-                        <a href="<?= Html::e(Url::to($groupUrl)) ?>" class="text-xs font-medium text-indigo-600 hover:underline">Reset</a>
-                    <?php endif; ?>
-                </form>
-            <?php endif; ?>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <div class="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-1">
-                <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Total Deposit</p>
-                <p class="text-xl font-semibold tabular-nums text-emerald-700">
-                    <?= Html::e(Money::format($statTotalDep, $currency)) ?>
-                </p>
-                <p class="text-[11px] text-slate-500">Valid member deposits</p>
-            </div>
-
-            <div class="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-1">
-                <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Total Group Expense</p>
-                <p class="text-xl font-semibold tabular-nums text-slate-900">
-                    <?= Html::e(Money::format($statTotalExp, $currency)) ?>
-                </p>
-                <p class="text-[11px] text-slate-500">Pool paid: <?= Html::e(Money::format($statPoolExp, $currency)) ?></p>
-            </div>
-
-            <div class="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-1">
-                <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                    <?= $isAdmin ? 'Individual Expenses' : 'Your Fines / Bills' ?>
-                </p>
-                <p class="text-xl font-semibold tabular-nums text-rose-700">
-                    <?= Html::e(Money::format($statTotalInd, $currency)) ?>
-                </p>
-                <p class="text-[11px] text-slate-500"><?= $isAdmin ? 'Separate from group balance' : 'Personal extra charges' ?></p>
-            </div>
-
-            <div class="rounded-lg border border-slate-200 border-l-4 border-l-emerald-600 bg-white p-4 space-y-1">
-                <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Current Group Balance</p>
-                <p class="text-xl font-semibold tabular-nums <?= $statGroupBal >= 0 ? 'text-emerald-700' : 'text-rose-700' ?>">
-                    <?= Html::e(Money::format($statGroupBal, $currency)) ?>
-                </p>
-                <p class="text-[11px] text-slate-500">Deposits &minus; Group Expenses</p>
-            </div>
-
-            <div class="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-1 col-span-2 sm:col-span-1">
-                <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Total Members</p>
-                <p class="text-xl font-semibold tabular-nums text-slate-900"><?= $statTotalMem ?></p>
-                <p class="text-[11px] text-slate-500">Active participants</p>
-            </div>
-        </div>
-
-        <?php if ($categoryChart !== []): ?>
-            <div class="border-t border-slate-100 pt-4 space-y-2.5">
-                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Spending by Category</p>
-                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    <?php $maxCat = max(1, (int) $categoryChart[0]['amount_cents']); ?>
-                    <?php foreach ($categoryChart as $catRow): ?>
-                        <?php $pct = min(100, (int) round(((int) $catRow['amount_cents'] / $maxCat) * 100)); ?>
-                        <div class="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 space-y-1">
-                            <div class="flex items-center justify-between text-xs">
-                                <span class="font-medium text-slate-700"><?= Html::e((string) $catRow['label']) ?></span>
-                                <span class="font-semibold tabular-nums text-slate-900"><?= Html::e((string) $catRow['amount_formatted']) ?></span>
-                            </div>
-                            <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                                <div class="h-full rounded-full bg-indigo-500" style="width: <?= $pct ?>%"></div>
-                            </div>
-                        </div>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="group-dash-heading" class="text-base font-semibold text-slate-900">Financial Overview</h2>
+        <?php if ($periodSummaries !== []): ?>
+            <form method="GET" action="<?= Html::e(Url::to($groupUrl)) ?>" class="flex items-center gap-2">
+                <label for="dashboard_period_id" class="text-xs font-medium text-slate-500">Period</label>
+                <select id="dashboard_period_id" name="period_id" onchange="this.form.submit()"
+                        class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="">All periods</option>
+                    <?php foreach ($periodSummaries as $p): ?>
+                        <?php $pid = (int) $p['id']; ?>
+                        <option value="<?= $pid ?>" <?= $selectedPeriodId === $pid ? 'selected' : '' ?>>
+                            <?= Html::e((string) $p['label']) ?>
+                        </option>
                     <?php endforeach; ?>
-                </div>
-            </div>
+                </select>
+                <?php if ($selectedPeriodId !== null): ?>
+                    <a href="<?= Html::e(Url::to($groupUrl)) ?>" class="text-xs font-medium text-indigo-600 hover:underline">Reset</a>
+                <?php endif; ?>
+            </form>
         <?php endif; ?>
+    </div>
 
-        <?php if ($memberSummary !== []): ?>
-            <div class="border-t border-slate-100 pt-4 space-y-3">
-                <h3 class="text-sm font-semibold text-slate-900">Member-wise Deposit &amp; Charge Summary</h3>
-                <div class="hidden md:block overflow-x-auto">
-                    <table class="w-full text-left text-xs">
-                        <thead class="border-b border-slate-200 text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                            <tr>
-                                <th class="py-2 pr-4">Member</th>
-                                <th class="py-2 pr-4">Joined / Effective</th>
-                                <th class="py-2 pr-4 text-right">Total Deposited</th>
-                                <th class="py-2 pr-4 text-right">Individual Charges</th>
-                                <th class="py-2 text-right">Deposit History</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <?php foreach ($memberSummary as $ms): ?>
-                                <?php
-                                $msUid = (int) $ms['user_id'];
-                                $msHistory = $ms['deposit_history'] ?? [];
-                                ?>
-                                <tr>
-                                    <td class="py-2.5 pr-4 font-medium text-slate-900">
-                                        <?= Html::e((string) $ms['full_name']) ?>
-                                        <?= $msUid === $currentUserId ? '<span class="text-slate-400 font-normal">(you)</span>' : '' ?>
-                                    </td>
-                                    <td class="py-2.5 pr-4 tabular-nums text-slate-500">
-                                        <?= Html::e((string) ($ms['effective_from'] ?: 'Start')) ?>
-                                    </td>
-                                    <td class="py-2.5 pr-4 text-right font-semibold tabular-nums text-emerald-700">
-                                        <?= Html::e((string) $ms['total_deposit_formatted']) ?>
-                                    </td>
-                                    <td class="py-2.5 pr-4 text-right font-medium tabular-nums <?= $ms['individual_charges_cents'] !== null ? 'text-rose-700' : 'text-slate-400' ?>">
-                                        <?= $ms['individual_charges_formatted'] !== null ? Html::e((string) $ms['individual_charges_formatted']) : 'Private' ?>
-                                    </td>
-                                    <td class="py-2.5 text-right">
-                                        <?php if ($msHistory === []): ?>
-                                            <span class="text-slate-400">None</span>
-                                        <?php else: ?>
-                                            <details class="inline-block text-left">
-                                                <summary class="cursor-pointer font-medium text-indigo-600 hover:underline">
-                                                    <?= count($msHistory) ?> <?= count($msHistory) === 1 ? 'deposit' : 'deposits' ?>
-                                                </summary>
-                                                <ul class="mt-1.5 space-y-1 rounded-lg border border-slate-200 bg-white p-2 text-[11px] shadow-sm min-w-[220px]">
-                                                    <?php foreach ($msHistory as $dh): ?>
-                                                        <li class="flex items-center justify-between gap-2">
-                                                            <span class="text-slate-600">
-                                                                <?= Html::e((string) $dh['deposit_date']) ?>
-                                                                <?= !empty($dh['payment_method']) ? ' (' . Html::e((string) $dh['payment_method']) . ')' : '' ?>
-                                                            </span>
-                                                            <span class="font-semibold tabular-nums text-emerald-700">
-                                                                +<?= Html::e(Money::format((int) $dh['amount_cents'], $currency)) ?>
-                                                            </span>
-                                                        </li>
-                                                    <?php endforeach; ?>
-                                                </ul>
-                                            </details>
-                                        <?php endif; ?>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
+    <!-- 4 Prominent KPI Cards -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="sm-card p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Total Deposits</span>
+                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-5 5m5-5l5 5"/></svg>
+                </span>
+            </div>
+            <p class="text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
+                <?= Html::e(Money::format($statTotalDep, $currency)) ?>
+            </p>
+        </div>
 
-                <!-- Mobile Member Cards -->
-                <div class="space-y-2 md:hidden">
-                    <?php foreach ($memberSummary as $ms): ?>
-                        <?php $msUid = (int) $ms['user_id']; ?>
-                        <div class="rounded-lg border border-slate-200 p-3 text-xs space-y-1">
-                            <div class="flex items-center justify-between">
-                                <span class="font-semibold text-slate-900">
-                                    <?= Html::e((string) $ms['full_name']) ?><?= $msUid === $currentUserId ? ' (you)' : '' ?>
-                                </span>
-                                <span class="tabular-nums text-slate-500">From <?= Html::e((string) ($ms['effective_from'] ?: 'Start')) ?></span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-slate-500">Deposited (<?= (int) $ms['deposit_count'] ?>)</span>
-                                <span class="font-semibold tabular-nums text-emerald-700"><?= Html::e((string) $ms['total_deposit_formatted']) ?></span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-slate-500">Individual charges</span>
-                                <span class="font-medium tabular-nums <?= $ms['individual_charges_cents'] !== null ? 'text-rose-700' : 'text-slate-400' ?>">
+        <div class="sm-card p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Total Expenses</span>
+                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l5-5m-5 5l-5-5"/></svg>
+                </span>
+            </div>
+            <p class="text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
+                <?= Html::e(Money::format($statTotalExp, $currency)) ?>
+            </p>
+        </div>
+
+        <div class="sm-card p-5 flex flex-col justify-between gap-3 ring-1 ring-indigo-500/15">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Available Balance</span>
+                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12V7H5a2 2 0 010-4h14v4M3 5v14a2 2 0 002 2h16v-5M18 12a2 2 0 100 4h4v-4h-4z"/></svg>
+                </span>
+            </div>
+            <p class="text-2xl font-semibold tracking-tight tabular-nums <?= $statGroupBal >= 0 ? 'text-emerald-700' : 'text-rose-700' ?>">
+                <?= Html::e(Money::format($statGroupBal, $currency)) ?>
+            </p>
+        </div>
+
+        <div class="sm-card p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Total Members</span>
+                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 7a4 4 0 100 8 4 4 0 000-8zm14 14v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+                </span>
+            </div>
+            <p class="text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
+                <?= $statTotalMem ?>
+            </p>
+        </div>
+    </div>
+
+    <?php if ($categoryChart !== []): ?>
+        <section class="sm-card p-5 sm:p-6 space-y-4">
+            <h3 class="text-sm font-semibold text-slate-900">Spending by Category</h3>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <?php $maxCat = max(1, (int) $categoryChart[0]['amount_cents']); ?>
+                <?php foreach ($categoryChart as $catRow): ?>
+                    <?php $pct = min(100, (int) round(((int) $catRow['amount_cents'] / $maxCat) * 100)); ?>
+                    <div class="rounded-lg border border-slate-100 bg-slate-50/60 px-3.5 py-2.5 space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-medium text-slate-700"><?= Html::e((string) $catRow['label']) ?></span>
+                            <span class="font-semibold tabular-nums text-slate-900"><?= Html::e((string) $catRow['amount_formatted']) ?></span>
+                        </div>
+                        <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                            <div class="h-full rounded-full bg-indigo-500" style="width: <?= $pct ?>%"></div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+
+    <!-- Member Financial Summary -->
+    <?php if ($memberSummary !== []): ?>
+        <section class="sm-card overflow-hidden">
+            <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+                <h3 class="text-sm font-semibold text-slate-900">Member Financial Summary</h3>
+            </div>
+
+            <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-slate-200 bg-slate-50/70 text-xs font-medium uppercase tracking-wider text-slate-500">
+                        <tr>
+                            <th scope="col" class="py-3 px-6">Member</th>
+                            <th scope="col" class="py-3 px-4 text-right">Total Deposited</th>
+                            <th scope="col" class="py-3 px-4 text-right">Individual Charges</th>
+                            <th scope="col" class="py-3 px-4 text-right">Balance / Status</th>
+                            <th scope="col" class="py-3 px-6 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <?php foreach ($memberSummary as $ms): ?>
+                            <?php
+                            $msUid = (int) $ms['user_id'];
+                            $msName = (string) $ms['full_name'];
+                            $msHistory = $ms['deposit_history'] ?? [];
+                            $msNetCents = $netByUserId[$msUid] ?? 0;
+                            $msParts = preg_split('/\s+/', trim($msName)) ?: ['U'];
+                            $msInitials = '';
+                            foreach (array_slice($msParts, 0, 2) as $part) {
+                                $msInitials .= strtoupper(mb_substr($part, 0, 1, 'UTF-8'));
+                            }
+                            $historyPayload = array_map(static fn (array $dh): array => [
+                                'date'   => (string) ($dh['deposit_date'] ?? ''),
+                                'method' => (string) ($dh['payment_method'] ?? ''),
+                                'note'   => (string) ($dh['note'] ?? ''),
+                                'amount' => '+' . Money::format((int) ($dh['amount_cents'] ?? 0), $currency),
+                            ], $msHistory);
+                            ?>
+                            <tr class="transition-colors hover:bg-slate-50/80">
+                                <td class="py-3.5 px-6">
+                                    <div class="flex items-center gap-3">
+                                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700">
+                                            <?= Html::e($msInitials) ?>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <p class="font-medium text-slate-900 truncate">
+                                                <?= Html::e($msName) ?>
+                                                <?= $msUid === $currentUserId ? '<span class="ml-1 text-xs font-normal text-slate-400">(you)</span>' : '' ?>
+                                            </p>
+                                            <?php if (!empty($ms['effective_from'])): ?>
+                                                <p class="text-xs text-slate-400">From <?= Html::e((string) $ms['effective_from']) ?></p>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4 text-right font-semibold tabular-nums text-emerald-700">
+                                    <?= Html::e((string) $ms['total_deposit_formatted']) ?>
+                                </td>
+                                <td class="py-3.5 px-4 text-right font-medium tabular-nums <?= $ms['individual_charges_cents'] !== null ? 'text-rose-700' : 'text-slate-400' ?>">
                                     <?= $ms['individual_charges_formatted'] !== null ? Html::e((string) $ms['individual_charges_formatted']) : 'Private' ?>
-                                </span>
+                                </td>
+                                <td class="py-3.5 px-4 text-right">
+                                    <?php if ($msNetCents > 0): ?>
+                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium tabular-nums text-emerald-700">
+                                            +<?= Html::e(Money::format($msNetCents, $currency)) ?>
+                                        </span>
+                                    <?php elseif ($msNetCents < 0): ?>
+                                        <span class="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium tabular-nums text-rose-700">
+                                            &minus;<?= Html::e(Money::format(abs($msNetCents), $currency)) ?>
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                                            Balanced
+                                        </span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="py-3.5 px-6 text-right">
+                                    <?php if ($msHistory === []): ?>
+                                        <span class="text-xs text-slate-400">&mdash;</span>
+                                    <?php else: ?>
+                                        <button type="button"
+                                                data-member-history-btn
+                                                data-member-name="<?= Html::e($msName) ?>"
+                                                data-member-history="<?= Html::e(json_encode($historyPayload, JSON_UNESCAPED_UNICODE) ?: '[]') ?>"
+                                                class="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                                            History (<?= count($msHistory) ?>)
+                                        </button>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Member Summary Cards -->
+            <div class="divide-y divide-slate-100 md:hidden">
+                <?php foreach ($memberSummary as $ms): ?>
+                    <?php
+                    $msUid = (int) $ms['user_id'];
+                    $msName = (string) $ms['full_name'];
+                    $msHistory = $ms['deposit_history'] ?? [];
+                    $msNetCents = $netByUserId[$msUid] ?? 0;
+                    $historyPayload = array_map(static fn (array $dh): array => [
+                        'date'   => (string) ($dh['deposit_date'] ?? ''),
+                        'method' => (string) ($dh['payment_method'] ?? ''),
+                        'note'   => (string) ($dh['note'] ?? ''),
+                        'amount' => '+' . Money::format((int) ($dh['amount_cents'] ?? 0), $currency),
+                    ], $msHistory);
+                    ?>
+                    <div class="p-4 space-y-2.5 text-sm">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-medium text-slate-900">
+                                <?= Html::e($msName) ?><?= $msUid === $currentUserId ? ' (you)' : '' ?>
+                            </span>
+                            <?php if ($msNetCents > 0): ?>
+                                <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium tabular-nums text-emerald-700">+<?= Html::e(Money::format($msNetCents, $currency)) ?></span>
+                            <?php elseif ($msNetCents < 0): ?>
+                                <span class="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium tabular-nums text-rose-700">&minus;<?= Html::e(Money::format(abs($msNetCents), $currency)) ?></span>
+                            <?php else: ?>
+                                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Balanced</span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <span class="text-slate-400">Deposited</span>
+                                <p class="font-semibold tabular-nums text-emerald-700"><?= Html::e((string) $ms['total_deposit_formatted']) ?></p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-slate-400">Charges</span>
+                                <p class="font-medium tabular-nums <?= $ms['individual_charges_cents'] !== null ? 'text-rose-700' : 'text-slate-400' ?>">
+                                    <?= $ms['individual_charges_formatted'] !== null ? Html::e((string) $ms['individual_charges_formatted']) : 'Private' ?>
+                                </p>
                             </div>
                         </div>
-                    <?php endforeach; ?>
-                </div>
+                        <?php if ($msHistory !== []): ?>
+                            <button type="button"
+                                    data-member-history-btn
+                                    data-member-name="<?= Html::e($msName) ?>"
+                                    data-member-history="<?= Html::e(json_encode($historyPayload, JSON_UNESCAPED_UNICODE) ?: '[]') ?>"
+                                    class="inline-flex h-8 w-full items-center justify-center rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50">
+                                View Deposit History (<?= count($msHistory) ?>)
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
             </div>
-        <?php endif; ?>
-    </section>
+        </section>
+    <?php endif; ?>
 
-    <!-- Financial Periods & Monthly Reports -->
-    <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4" aria-labelledby="periods-heading">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 id="periods-heading" class="text-lg font-semibold text-slate-900">
-                    <?= $isMonthlyGroup ? 'Monthly Financial Cycles & Reports' : 'Financial Periods & Reports' ?>
-                </h2>
-                <p class="text-xs text-slate-500">Monthly totals, member participation windows, and published statements.</p>
+    <!-- Member Deposit History Modal -->
+    <div id="member-history-modal"
+         hidden
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="member-history-modal-title"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div class="sm-card w-full max-w-md overflow-hidden">
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                <h3 id="member-history-modal-title" class="text-base font-semibold text-slate-900">Deposit History</h3>
+                <button type="button" data-close-history-modal aria-label="Close"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                    &times;
+                </button>
             </div>
+            <ul id="member-history-modal-list" class="max-h-80 divide-y divide-slate-100 overflow-y-auto px-5 py-2 text-sm"></ul>
+        </div>
+    </div>
+    </div><!-- /tab-panel-overview -->
+
+    <!-- TAB 4: REPORTS -->
+    <div id="tab-panel-reports" role="tabpanel" aria-labelledby="tab-btn-reports" data-tab-panel="reports" hidden class="space-y-6">
+    <!-- Financial Periods & Monthly Reports -->
+    <section class="sm-card overflow-hidden" aria-labelledby="periods-heading">
+        <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <h2 id="periods-heading" class="text-base font-semibold text-slate-900">
+                <?= $isMonthlyGroup ? 'Monthly Financial Periods' : 'Financial Periods' ?>
+            </h2>
 
             <?php if ($isAdmin && !$isGroupClosed): ?>
                 <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/periods')) ?>" class="flex items-center gap-2">
@@ -396,9 +500,9 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                     <label for="new_period_key" class="sr-only">New period month (YYYY-MM)</label>
                     <input type="month" id="new_period_key" name="period_key" required
                            value="<?= Html::e((string) ($old['period_key'] ?? date('Y-m'))) ?>"
-                           class="h-9 rounded-lg border border-slate-300 px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                           class="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     <button type="submit"
-                            class="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                            class="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
                         + Open cycle
                     </button>
                 </form>
@@ -406,9 +510,76 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
         </div>
 
         <?php if ($periodSummaries === []): ?>
-            <p class="text-xs text-slate-500 py-3">No financial periods created yet.</p>
+            <div class="px-6 py-10 text-center text-sm text-slate-500">No financial periods created yet.</div>
         <?php else: ?>
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-slate-200 bg-slate-50/70 text-xs font-medium uppercase tracking-wider text-slate-500">
+                        <tr>
+                            <th scope="col" class="py-3 px-6">Month</th>
+                            <th scope="col" class="py-3 px-4 text-right">Deposits</th>
+                            <th scope="col" class="py-3 px-4 text-right">Expenses</th>
+                            <th scope="col" class="py-3 px-4 text-right">Closing Balance</th>
+                            <th scope="col" class="py-3 px-4 text-center">Status</th>
+                            <th scope="col" class="py-3 px-6 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <?php foreach ($periodSummaries as $p): ?>
+                            <?php
+                            $pid = (int) $p['id'];
+                            $pClosed = ($p['status'] ?? 'open') === 'closed';
+                            $pPublished = !empty($p['published_at']);
+                            $pNet = (int) ($p['net_balance_cents'] ?? 0);
+                            ?>
+                            <tr class="transition-colors hover:bg-slate-50/80">
+                                <td class="py-3.5 px-6">
+                                    <p class="font-medium text-slate-900"><?= Html::e((string) $p['label']) ?></p>
+                                    <p class="text-xs tabular-nums text-slate-400"><?= Html::e((string) $p['start_date']) ?> &ndash; <?= Html::e((string) $p['end_date']) ?></p>
+                                </td>
+                                <td class="py-3.5 px-4 text-right font-semibold tabular-nums text-emerald-700">
+                                    <?= Html::e(Money::format((int) $p['total_deposits_cents'], $currency)) ?>
+                                </td>
+                                <td class="py-3.5 px-4 text-right font-medium tabular-nums text-slate-900">
+                                    <?= Html::e(Money::format((int) $p['total_group_expenses_cents'], $currency)) ?>
+                                </td>
+                                <td class="py-3.5 px-4 text-right font-semibold tabular-nums <?= $pNet >= 0 ? 'text-emerald-700' : 'text-rose-700' ?>">
+                                    <?= Html::e(Money::format($pNet, $currency)) ?>
+                                </td>
+                                <td class="py-3.5 px-4 text-center">
+                                    <div class="inline-flex flex-wrap justify-center gap-1">
+                                        <span class="rounded-full px-2.5 py-0.5 text-xs font-medium <?= $pClosed ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700' ?>">
+                                            <?= $pClosed ? 'Closed' : 'Open' ?>
+                                        </span>
+                                        <?php if ($pPublished): ?>
+                                            <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">Published</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-6 text-right">
+                                    <div class="inline-flex items-center gap-2">
+                                        <a href="<?= Html::e(Url::to($groupUrl . '/periods/' . $pid)) ?>"
+                                           class="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                                            Report
+                                        </a>
+                                        <?php if ($isAdmin): ?>
+                                            <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/periods/' . $pid . '/publish')) ?>">
+                                                <?= Html::csrfField() ?>
+                                                <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
+                                                    <?= $pPublished ? 'Republish' : 'Publish' ?>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Period Cards -->
+            <div class="divide-y divide-slate-100 md:hidden">
                 <?php foreach ($periodSummaries as $p): ?>
                     <?php
                     $pid = (int) $p['id'];
@@ -416,52 +587,33 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                     $pPublished = !empty($p['published_at']);
                     $pNet = (int) ($p['net_balance_cents'] ?? 0);
                     ?>
-                    <div class="rounded-lg border border-slate-200 p-4 space-y-2.5">
-                        <div class="flex items-start justify-between gap-2">
+                    <div class="p-4 space-y-2.5 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-semibold text-slate-900"><?= Html::e((string) $p['label']) ?></span>
+                            <span class="rounded-full px-2 py-0.5 text-[11px] font-medium <?= $pClosed ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700' ?>">
+                                <?= $pClosed ? 'Closed' : 'Open' ?>
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
                             <div>
-                                <p class="text-sm font-semibold text-slate-900"><?= Html::e((string) $p['label']) ?></p>
-                                <p class="text-[11px] text-slate-400"><?= Html::e((string) $p['start_date']) ?> &ndash; <?= Html::e((string) $p['end_date']) ?></p>
+                                <span class="text-slate-400">Deposits</span>
+                                <p class="font-semibold tabular-nums text-emerald-700"><?= Html::e(Money::format((int) $p['total_deposits_cents'], $currency)) ?></p>
                             </div>
-                            <div class="flex flex-wrap justify-end gap-1">
-                                <span class="rounded-full px-2 py-0.5 text-[10px] font-medium <?= $pClosed ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700' ?>">
-                                    <?= $pClosed ? 'Closed' : 'Open' ?>
-                                </span>
-                                <?php if ($pPublished): ?>
-                                    <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">Published</span>
-                                <?php endif; ?>
+                            <div>
+                                <span class="text-slate-400">Expenses</span>
+                                <p class="font-medium tabular-nums text-slate-900"><?= Html::e(Money::format((int) $p['total_group_expenses_cents'], $currency)) ?></p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-slate-400">Closing</span>
+                                <p class="font-semibold tabular-nums <?= $pNet >= 0 ? 'text-emerald-700' : 'text-rose-700' ?>"><?= Html::e(Money::format($pNet, $currency)) ?></p>
                             </div>
                         </div>
-
-                        <dl class="grid grid-cols-2 gap-2 text-xs pt-1">
-                            <div>
-                                <dt class="text-slate-500">Deposits</dt>
-                                <dd class="font-semibold tabular-nums text-emerald-700"><?= Html::e(Money::format((int) $p['total_deposits_cents'], $currency)) ?></dd>
-                            </div>
-                            <div>
-                                <dt class="text-slate-500">Expenses</dt>
-                                <dd class="font-semibold tabular-nums text-slate-900"><?= Html::e(Money::format((int) $p['total_group_expenses_cents'], $currency)) ?></dd>
-                            </div>
-                            <div>
-                                <dt class="text-slate-500">Individual</dt>
-                                <dd class="font-semibold tabular-nums text-rose-700"><?= Html::e(Money::format((int) $p['total_individual_expenses_cents'], $currency)) ?></dd>
-                            </div>
-                            <div>
-                                <dt class="text-slate-500">Net Balance</dt>
-                                <dd class="font-semibold tabular-nums <?= $pNet >= 0 ? 'text-emerald-700' : 'text-rose-700' ?>"><?= Html::e(Money::format($pNet, $currency)) ?></dd>
-                            </div>
-                        </dl>
-
-                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                            <a href="<?= Html::e(Url::to($groupUrl . '/periods/' . $pid)) ?>"
-                               class="text-xs font-medium text-indigo-600 hover:underline">
-                                View report &rarr;
-                            </a>
+                        <div class="flex items-center justify-between pt-1">
+                            <a href="<?= Html::e(Url::to($groupUrl . '/periods/' . $pid)) ?>" class="font-medium text-indigo-600 hover:underline">View report &rarr;</a>
                             <?php if ($isAdmin): ?>
                                 <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/periods/' . $pid . '/publish')) ?>">
                                     <?= Html::csrfField() ?>
-                                    <button type="submit" class="text-xs font-medium text-slate-600 hover:text-indigo-700">
-                                        <?= $pPublished ? 'Republish' : 'Publish' ?>
-                                    </button>
+                                    <button type="submit" class="font-medium text-slate-600 hover:text-indigo-700"><?= $pPublished ? 'Republish' : 'Publish' ?></button>
                                 </form>
                             <?php endif; ?>
                         </div>
@@ -471,49 +623,73 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
         <?php endif; ?>
     </section>
 
-    <div class="grid gap-6 lg:grid-cols-3">
-        <!-- Left column: Group Fund / Deposits & Group Expenses -->
-        <div class="lg:col-span-2 space-y-6">
+    <!-- Audit Log History -->
+    <?php
+    $visibleAuditLogs = array_values(array_filter(
+        $auditLogs,
+        static fn (array $log): bool => $isAdmin
+            || ($log['entity_type'] ?? '') !== 'individual_expense'
+            || (int) ($log['target_user_id'] ?? 0) === $currentUserId
+    ));
+    ?>
+    <section class="sm-card p-5 sm:p-6 space-y-4" aria-labelledby="audit-history-heading">
+        <div class="flex items-center justify-between">
+            <h3 id="audit-history-heading" class="text-base font-semibold text-slate-900">Audit Trail</h3>
+            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 tabular-nums"><?= count($visibleAuditLogs) ?></span>
+        </div>
+        <?php if ($visibleAuditLogs === []): ?>
+            <p class="text-sm text-slate-500">No audit events recorded yet.</p>
+        <?php else: ?>
+            <ul class="divide-y divide-slate-100 text-xs">
+                <?php foreach ($visibleAuditLogs as $log): ?>
+                    <li class="py-3 space-y-0.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-medium text-slate-900">
+                                <?= Html::e((string) $log['actor_name']) ?>
+                                <span class="font-normal text-slate-600"><?= Html::e((string) $log['action']) ?></span>
+                                <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                                    <?= Html::e(str_replace('_', ' ', (string) $log['entity_type'])) ?>
+                                </span>
+                                <?php if (!empty($log['target_user_name'])): ?>
+                                    <span class="text-slate-600">for <?= Html::e((string) $log['target_user_name']) ?></span>
+                                <?php endif; ?>
+                            </span>
+                            <span class="tabular-nums text-slate-400"><?= Html::e((string) $log['created_at']) ?></span>
+                        </div>
+                        <?php if (!empty($log['reason'])): ?>
+                            <p class="text-slate-500">Reason: <?= Html::e((string) $log['reason']) ?></p>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
+    </div><!-- /tab-panel-reports -->
 
-        <!-- Shared Group Balance & Member Deposits -->
-        <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5" aria-labelledby="group-fund-heading">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h2 id="group-fund-heading" class="text-lg font-semibold text-slate-900">Group Balance &amp; Deposits</h2>
-                    <p class="text-xs text-slate-500">Shared pool funded by member deposits. Expenses default to paying from here.</p>
-                </div>
-                <div class="text-left sm:text-right">
-                    <p class="text-xs uppercase tracking-wide text-slate-500">Available Group Balance</p>
-                    <p class="text-xl font-semibold tabular-nums <?= $poolBalanceCents > 0 ? 'text-emerald-700' : 'text-slate-900' ?>">
+    <!-- TAB 2: TRANSACTIONS -->
+    <div id="tab-panel-transactions" role="tabpanel" aria-labelledby="tab-btn-transactions" data-tab-panel="transactions" hidden class="space-y-6">
+        <div class="space-y-6">
+
+        <!-- Member Deposits & Group Balance -->
+        <section class="sm-card p-5 sm:p-6 space-y-5" aria-labelledby="group-fund-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="group-fund-heading" class="text-base font-semibold text-slate-900">Member Deposits</h2>
+                <div class="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs border border-slate-200">
+                    <span class="text-slate-500">Available Balance</span>
+                    <span class="font-semibold tabular-nums <?= $poolBalanceCents >= 0 ? 'text-emerald-700' : 'text-rose-700' ?>">
                         <?= Html::e(Money::format($poolBalanceCents, $currency)) ?>
-                    </p>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div>
-                    <p class="text-slate-500">Total deposited</p>
-                    <p class="mt-0.5 font-semibold tabular-nums text-slate-900"><?= Html::e(Money::format($totalDepositsCents, $currency)) ?></p>
-                </div>
-                <div>
-                    <p class="text-slate-500">Paid from pool</p>
-                    <p class="mt-0.5 font-semibold tabular-nums text-slate-900"><?= Html::e(Money::format($totalPoolExpensesCents, $currency)) ?></p>
-                </div>
-                <div>
-                    <p class="text-slate-500">Remaining fund</p>
-                    <p class="mt-0.5 font-semibold tabular-nums text-emerald-700"><?= Html::e(Money::format($poolBalanceCents, $currency)) ?></p>
+                    </span>
                 </div>
             </div>
 
             <?php if ($isAdmin && !$isGroupClosed): ?>
-                <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/deposits')) ?>" class="space-y-3 rounded-lg border border-slate-200 p-4">
+                <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/deposits')) ?>" class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
                     <?= Html::csrfField() ?>
-                    <h3 class="text-sm font-semibold text-slate-900">Record member deposit (Admin only)</h3>
                     <div class="grid gap-3 sm:grid-cols-12">
                         <div class="sm:col-span-4">
                             <label for="deposit_user_id" class="block text-xs font-medium text-slate-700">Member <span class="text-rose-600">*</span></label>
                             <select id="deposit_user_id" name="user_id" required
-                                    class="mt-1 block h-9 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= ($isDepositOld && isset($errors['user_id'])) ? 'border-rose-500' : 'border-slate-300' ?>">
+                                    class="mt-1 block h-9 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= ($isDepositOld && isset($errors['user_id'])) ? 'border-rose-500' : 'border-slate-200' ?>">
                                 <?php foreach ($members as $member): ?>
                                     <?php $mid = (int) $member['user_id']; ?>
                                     <option value="<?= $mid ?>" <?= ((int) (($isDepositOld ? ($old['user_id'] ?? $currentUserId) : $currentUserId))) === $mid ? 'selected' : '' ?>>
@@ -530,7 +706,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                             <label for="deposit_amount" class="block text-xs font-medium text-slate-700">Amount (<?= Html::e($currency) ?>) <span class="text-rose-600">*</span></label>
                             <input type="text" id="deposit_amount" name="amount" required inputmode="decimal" autocomplete="off" placeholder="0.00"
                                    value="<?= Html::e($isDepositOld ? (string) ($old['amount'] ?? '') : '') ?>"
-                                   class="mt-1 block h-9 w-full rounded-lg border px-2.5 text-right text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= ($isDepositOld && isset($errors['amount'])) ? 'border-rose-500' : 'border-slate-300' ?>">
+                                   class="mt-1 block h-9 w-full rounded-lg border bg-white px-2.5 text-right text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= ($isDepositOld && isset($errors['amount'])) ? 'border-rose-500' : 'border-slate-200' ?>">
                             <?php if ($isDepositOld && isset($errors['amount'])): ?>
                                 <p class="mt-1 text-xs text-rose-700"><?= Html::e($errors['amount']) ?></p>
                             <?php endif; ?>
@@ -540,7 +716,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                             <label for="deposit_date" class="block text-xs font-medium text-slate-700">Date <span class="text-rose-600">*</span></label>
                             <input type="date" id="deposit_date" name="deposit_date" required
                                    value="<?= Html::e($isDepositOld ? (string) ($old['deposit_date'] ?? date('Y-m-d')) : date('Y-m-d')) ?>"
-                                   class="mt-1 block h-9 w-full rounded-lg border px-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= ($isDepositOld && isset($errors['deposit_date'])) ? 'border-rose-500' : 'border-slate-300' ?>">
+                                   class="mt-1 block h-9 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= ($isDepositOld && isset($errors['deposit_date'])) ? 'border-rose-500' : 'border-slate-200' ?>">
                             <?php if ($isDepositOld && isset($errors['deposit_date'])): ?>
                                 <p class="mt-1 text-xs text-rose-700"><?= Html::e($errors['deposit_date']) ?></p>
                             <?php endif; ?>
@@ -548,8 +724,8 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
 
                         <div class="sm:col-span-2 flex items-end">
                             <button type="submit"
-                                    class="inline-flex h-9 w-full items-center justify-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-                                Add deposit
+                                    class="inline-flex h-9 w-full items-center justify-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white shadow-sm transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                                Add Deposit
                             </button>
                         </div>
                     </div>
@@ -557,7 +733,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                         <div class="sm:col-span-4">
                             <label for="deposit_payment_method" class="sr-only">Payment method</label>
                             <select id="deposit_payment_method" name="payment_method"
-                                    class="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    class="block h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="">Payment method (optional)</option>
                                 <?php $oldMethod = $isDepositOld ? (string) ($old['payment_method'] ?? '') : ''; ?>
                                 <?php foreach ($paymentMethods as $pm): ?>
@@ -568,50 +744,41 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                             </select>
                         </div>
                         <div class="sm:col-span-8">
-                            <label for="deposit_note" class="sr-only">Note (optional)</label>
-                            <input type="text" id="deposit_note" name="note" maxlength="255" placeholder="Optional reference or note (e.g. Monthly contribution)"
+                            <label for="deposit_note" class="sr-only">Note</label>
+                            <input type="text" id="deposit_note" name="note" maxlength="255" placeholder="Note (optional)"
                                    value="<?= Html::e($isDepositOld ? (string) ($old['note'] ?? '') : '') ?>"
-                                   class="block h-9 w-full rounded-lg border border-slate-300 px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                   class="block h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
                     </div>
                 </form>
-            <?php elseif ($isAdmin): ?>
-                <p class="text-xs text-amber-800">Reopen this closed group to record, edit, or reverse deposits.</p>
-            <?php else: ?>
-                <p class="text-xs text-slate-500">Only group admins can record, edit, or reverse member deposits.</p>
             <?php endif; ?>
 
             <?php if ($depositItems === []): ?>
-                <p class="text-sm text-slate-500">No deposits recorded in this view yet.</p>
+                <div class="rounded-lg border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500">
+                    No deposits recorded yet.
+                </div>
             <?php else: ?>
-                <ul class="divide-y divide-slate-200">
+                <ul class="divide-y divide-slate-100">
                     <?php foreach ($depositItems as $dep): ?>
                         <?php $depId = (int) $dep['id']; ?>
-                        <li class="py-3 space-y-2 text-sm">
+                        <li class="py-3.5 space-y-2 text-sm">
                             <div class="flex items-center justify-between gap-3">
                                 <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-1.5">
+                                    <div class="flex flex-wrap items-center gap-2">
                                         <p class="font-medium text-slate-900 truncate">
-                                            <?= Html::e($dep['member_name']) ?> deposited
+                                            <?= Html::e($dep['member_name']) ?>
                                         </p>
+                                        <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Active</span>
                                         <?php if (!empty($dep['payment_method'])): ?>
                                             <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
                                                 <?= Html::e((string) $dep['payment_method']) ?>
                                             </span>
                                         <?php endif; ?>
-                                        <?php if (!empty($dep['period_label'])): ?>
-                                            <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
-                                                <?= Html::e((string) $dep['period_label']) ?>
-                                            </span>
-                                        <?php endif; ?>
                                     </div>
-                                    <p class="text-xs text-slate-500 truncate">
+                                    <p class="mt-0.5 text-xs text-slate-500 truncate">
                                         <?= Html::e(Html::date((string) $dep['deposit_date'])) ?>
                                         <?php if (!empty($dep['note'])): ?>
                                             &middot; <?= Html::e((string) $dep['note']) ?>
-                                        <?php endif; ?>
-                                        <?php if (!empty($dep['created_by_name'])): ?>
-                                            &middot; Recorded by <?= Html::e((string) $dep['created_by_name']) ?>
                                         <?php endif; ?>
                                     </p>
                                 </div>
@@ -685,31 +852,23 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
             <?php endif; ?>
         </section>
 
-        <!-- Individual Expenses, Fines, Penalties & Extra Bills (§5) -->
-        <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5" aria-labelledby="individual-expenses-heading">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h2 id="individual-expenses-heading" class="text-lg font-semibold text-slate-900">
-                        Individual Expenses, Fines &amp; Extra Bills
-                    </h2>
-                    <p class="text-xs text-slate-500">
-                        Assigned to one member individually. Never split across members or deducted from Group Balance.
-                    </p>
-                </div>
-                <div class="text-left sm:text-right">
-                    <p class="text-xs uppercase tracking-wide text-slate-500">
-                        <?= $isAdmin ? 'Total Individual Charges' : 'Your Individual Charges' ?>
-                    </p>
-                    <p class="text-xl font-semibold tabular-nums <?= ($isAdmin ? (int) ($individualData['total_cents'] ?? 0) : (int) ($individualData['my_total_cents'] ?? 0)) > 0 ? 'text-rose-700' : 'text-slate-900' ?>">
+        <!-- Individual Charges -->
+        <section class="sm-card p-5 sm:p-6 space-y-5" aria-labelledby="individual-expenses-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="individual-expenses-heading" class="text-base font-semibold text-slate-900">
+                    Individual Charges
+                </h2>
+                <div class="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs border border-slate-200">
+                    <span class="text-slate-500"><?= $isAdmin ? 'Total' : 'Your Charges' ?></span>
+                    <span class="font-semibold tabular-nums <?= ($isAdmin ? (int) ($individualData['total_cents'] ?? 0) : (int) ($individualData['my_total_cents'] ?? 0)) > 0 ? 'text-rose-700' : 'text-slate-900' ?>">
                         <?= Html::e(Money::format($isAdmin ? (int) ($individualData['total_cents'] ?? 0) : (int) ($individualData['my_total_cents'] ?? 0), $currency)) ?>
-                    </p>
+                    </span>
                 </div>
             </div>
 
             <?php if ($isAdmin && !$isGroupClosed): ?>
-                <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/individual-expenses')) ?>" class="space-y-3 rounded-lg border border-slate-200 p-4">
+                <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/individual-expenses')) ?>" class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
                     <?= Html::csrfField() ?>
-                    <h3 class="text-sm font-semibold text-slate-900">Assign individual fine, penalty, or extra bill (Admin only)</h3>
                     <div class="grid gap-3 sm:grid-cols-12">
                         <div class="sm:col-span-4">
                             <label for="ind_user_id" class="block text-xs font-medium text-slate-700">Member <span class="text-rose-600">*</span></label>
@@ -888,65 +1047,31 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                 </div>
             </div>
 
-            <!-- Search & Filters -->
-            <form method="GET" action="<?= Html::e(Url::to($groupUrl)) ?>" class="grid gap-2.5 sm:grid-cols-12">
+            <!-- Clean Search Bar -->
+            <form method="GET" action="<?= Html::e(Url::to($groupUrl)) ?>" class="flex items-center gap-2">
                 <?php if ($selectedPeriodId !== null): ?>
                     <input type="hidden" name="period_id" value="<?= $selectedPeriodId ?>">
                 <?php endif; ?>
-                <div class="sm:col-span-4">
-                    <label for="filter_q" class="sr-only">Search description</label>
+                <div class="relative flex-1">
+                    <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"/>
+                    </svg>
+                    <label for="filter_q" class="sr-only">Search expenses</label>
                     <input type="search" id="filter_q" name="q"
                            value="<?= Html::e($filters['q'] ?? '') ?>"
                            placeholder="Search expenses..."
-                           class="block h-9 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                           class="block h-10 w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
-                <div class="sm:col-span-2">
-                    <label for="filter_category" class="sr-only">Category</label>
-                    <select id="filter_category" name="category"
-                            class="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="">All categories</option>
-                        <?php foreach ($categories as $cat): ?>
-                            <option value="<?= Html::e($cat) ?>" <?= ($filters['category'] ?? '') === $cat ? 'selected' : '' ?>>
-                                <?= Html::e(ucfirst($cat)) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="sm:col-span-2">
-                    <label for="filter_paid_by" class="sr-only">Paid from / by</label>
-                    <select id="filter_paid_by" name="paid_by"
-                            class="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="">All sources</option>
-                        <option value="group" <?= ($filters['paid_by'] ?? null) === 'group' ? 'selected' : '' ?>>
-                            Group Balance
-                        </option>
-                        <?php foreach ($members as $member): ?>
-                            <?php $mid = (int) $member['user_id']; ?>
-                            <option value="<?= $mid ?>" <?= ($filters['paid_by'] ?? null) === $mid ? 'selected' : '' ?>>
-                                Paid by <?= Html::e($member['full_name']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="sm:col-span-2">
-                    <label for="filter_date_from" class="sr-only">From date</label>
-                    <input type="date" id="filter_date_from" name="date_from"
-                           value="<?= Html::e($filters['date_from'] ?? '') ?>"
-                           title="From date"
-                           class="block h-9 w-full rounded-lg border border-slate-300 px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div class="sm:col-span-2 flex gap-1.5">
-                    <button type="submit"
-                            class="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-slate-900 px-3 text-xs font-medium text-white hover:bg-slate-800">
-                        Filter
-                    </button>
-                    <?php if ($hasFilters): ?>
-                        <a href="<?= Html::e(Url::to($groupUrl . ($selectedPeriodId !== null ? '?period_id=' . $selectedPeriodId : ''))) ?>"
-                           class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
-                            Clear
-                        </a>
-                    <?php endif; ?>
-                </div>
+                <button type="submit"
+                        class="inline-flex h-10 items-center justify-center rounded-lg bg-slate-900 px-4 text-sm font-medium text-white hover:bg-slate-800">
+                    Search
+                </button>
+                <?php if ($hasFilters): ?>
+                    <a href="<?= Html::e(Url::to($groupUrl . ($selectedPeriodId !== null ? '?period_id=' . $selectedPeriodId : ''))) ?>#transactions"
+                       class="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50">
+                        Clear
+                    </a>
+                <?php endif; ?>
             </form>
 
             <div data-expense-status role="status" class="hidden rounded-lg border px-4 py-2.5 text-sm font-medium"></div>
@@ -1072,56 +1197,172 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
             <?php endif; ?>
         </div>
 
-        <!-- Audit Log History -->
-        <?php
-        $visibleAuditLogs = array_values(array_filter(
-            $auditLogs,
-            static fn (array $log): bool => $isAdmin
-                || ($log['entity_type'] ?? '') !== 'individual_expense'
-                || (int) ($log['target_user_id'] ?? 0) === $currentUserId
-        ));
-        ?>
-        <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6" aria-labelledby="audit-history-heading">
-            <details>
-                <summary id="audit-history-heading" class="flex cursor-pointer items-center justify-between text-sm font-semibold text-slate-900">
-                    <span>Audit History (<?= count($visibleAuditLogs) ?> recent events)</span>
-                    <span class="text-xs font-normal text-indigo-600">Show / Hide</span>
-                </summary>
-                <?php if ($visibleAuditLogs === []): ?>
-                    <p class="mt-3 text-xs text-slate-500">No audit trail events recorded yet.</p>
-                <?php else: ?>
-                    <ul class="mt-4 divide-y divide-slate-100 text-xs">
-                        <?php foreach ($visibleAuditLogs as $log): ?>
-                            <li class="py-2.5 space-y-0.5">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span class="font-medium text-slate-900">
-                                        <?= Html::e((string) $log['actor_name']) ?>
-                                        <span class="font-normal text-slate-600"><?= Html::e((string) $log['action']) ?></span>
-                                        <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
-                                            <?= Html::e(str_replace('_', ' ', (string) $log['entity_type'])) ?>
-                                        </span>
-                                        <?php if (!empty($log['target_user_name'])): ?>
-                                            <span class="text-slate-600">for <?= Html::e((string) $log['target_user_name']) ?></span>
-                                        <?php endif; ?>
-                                    </span>
-                                    <span class="tabular-nums text-slate-400"><?= Html::e((string) $log['created_at']) ?></span>
+        </div>
+    </div><!-- /tab-panel-transactions -->
+
+    <!-- TAB 3: MEMBERS -->
+    <div id="tab-panel-members" role="tabpanel" aria-labelledby="tab-btn-members" data-tab-panel="members" hidden class="grid gap-6 lg:grid-cols-3">
+        <!-- Members Card (2 cols) + Balances Card (1 col) -->
+        <div class="lg:col-span-2 sm-card p-5 sm:p-6 space-y-5" aria-labelledby="members-heading">
+            <div class="flex items-center justify-between">
+                <h2 id="members-heading" class="text-base font-semibold text-slate-900">Members</h2>
+            </div>
+
+            <?php if ($isAdmin && !$isGroupClosed): ?>
+                <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/members')) ?>" data-add-member novalidate class="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/60 p-4">
+                    <?= Html::csrfField() ?>
+                    <div class="grid gap-2.5 sm:grid-cols-12">
+                        <div class="sm:col-span-6">
+                            <label for="member_email" class="block text-xs font-medium text-slate-700">Email</label>
+                            <input type="email" id="member_email" name="email" required maxlength="255" autocomplete="off"
+                                   value="<?= Html::e($old['email'] ?? '') ?>"
+                                   aria-invalid="<?= isset($errors['email']) ? 'true' : 'false' ?>"
+                                   aria-describedby="member_email_error"
+                                   placeholder="friend@example.com"
+                                   class="mt-1 block h-9 w-full min-w-0 rounded-lg border bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= isset($errors['email']) ? 'border-rose-500' : 'border-slate-200 focus:border-indigo-500' ?>">
+                        </div>
+                        <div class="sm:col-span-4">
+                            <label for="member_effective_from" class="block text-xs font-medium text-slate-700">Join date</label>
+                            <input type="date" id="member_effective_from" name="effective_from"
+                                   min="<?= Html::e((string) ($group['start_date'] ?? '')) ?>"
+                                   value="<?= Html::e((string) ($old['effective_from'] ?? date('Y-m-d'))) ?>"
+                                   class="mt-1 block h-9 w-full rounded-lg border bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= isset($errors['effective_from']) ? 'border-rose-500' : 'border-slate-200' ?>">
+                        </div>
+                        <div class="sm:col-span-2 flex items-end">
+                            <button type="submit"
+                                    class="inline-flex h-9 w-full shrink-0 items-center justify-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white shadow-sm hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50">
+                                Add
+                            </button>
+                        </div>
+                    </div>
+                    <?php if (isset($errors['effective_from'])): ?>
+                        <p class="text-xs text-rose-700"><?= Html::e($errors['effective_from']) ?></p>
+                    <?php endif; ?>
+                    <p id="member_email_error" class="text-xs text-rose-700 <?= isset($errors['email']) ? '' : 'hidden' ?>">
+                        <?= Html::e($errors['email'] ?? '') ?>
+                    </p>
+                    <p data-add-member-status role="status" class="hidden text-xs text-emerald-700"></p>
+                </form>
+            <?php endif; ?>
+
+            <ul class="divide-y divide-slate-100" data-member-list>
+                <?php foreach ($members as $member): ?>
+                    <?php
+                    $memberId = (int) $member['user_id'];
+                    $isSelf = $memberId === $currentUserId;
+                    $memberUrl = $groupUrl . '/members/' . $memberId;
+                    ?>
+                    <li class="flex items-center justify-between gap-3 py-3.5">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700" aria-hidden="true">
+                                <?= Html::e(Html::initials((string) $member['full_name'])) ?>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="truncate text-sm font-medium text-slate-900">
+                                        <?= Html::e($member['full_name']) ?><?= $isSelf ? ' <span class="font-normal text-slate-400">(you)</span>' : '' ?>
+                                    </p>
+                                    <?= $badge((string) $member['role']) ?>
                                 </div>
-                                <?php if (!empty($log['reason'])): ?>
-                                    <p class="text-slate-500">Reason: <?= Html::e((string) $log['reason']) ?></p>
-                                <?php endif; ?>
+                                <p class="truncate text-xs text-slate-500">
+                                    <?= Html::e($member['email']) ?>
+                                    <?php if (!empty($member['effective_from'])): ?>
+                                        &middot; Joined <?= Html::e((string) $member['effective_from']) ?>
+                                    <?php endif; ?>
+                                </p>
+                            </div>
+                        </div>
+
+                        <?php if ($isAdmin && !$isSelf && !$isGroupClosed): ?>
+                            <details class="relative shrink-0">
+                                <summary aria-label="Member actions"
+                                         class="list-none cursor-pointer inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="12" cy="19" r="1.75"/></svg>
+                                </summary>
+                                <div class="absolute right-0 z-20 mt-1.5 w-40 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg space-y-1">
+                                    <form method="POST" action="<?= Html::e(Url::to($memberUrl . '/role')) ?>">
+                                        <?= Html::csrfField() ?>
+                                        <?php if ($member['role'] === 'admin'): ?>
+                                            <input type="hidden" name="role" value="member">
+                                            <button type="submit" class="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50">Make member</button>
+                                        <?php else: ?>
+                                            <input type="hidden" name="role" value="admin">
+                                            <button type="submit" class="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50">Make admin</button>
+                                        <?php endif; ?>
+                                    </form>
+                                    <form method="POST" action="<?= Html::e(Url::to($memberUrl . '/remove')) ?>"
+                                          data-confirm="Remove <?= Html::e($member['full_name']) ?> from this group? Their past expenses and deposits are kept.">
+                                        <?= Html::csrfField() ?>
+                                        <button type="submit" class="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-rose-600 hover:bg-rose-50">Remove</button>
+                                    </form>
+                                </div>
+                            </details>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+
+            <?php if ($membershipHistory !== []): ?>
+                <details class="border-t border-slate-200 pt-3">
+                    <summary class="cursor-pointer text-xs font-medium text-slate-600 hover:text-slate-900">
+                        Membership history (<?= count($membershipHistory) ?>)
+                    </summary>
+                    <ul class="mt-2.5 space-y-1.5 text-xs text-slate-600">
+                        <?php foreach ($membershipHistory as $stint): ?>
+                            <li class="flex items-center justify-between gap-2">
+                                <span class="truncate font-medium text-slate-800"><?= Html::e((string) $stint['full_name']) ?></span>
+                                <span class="shrink-0 tabular-nums text-slate-500">
+                                    <?= Html::e((string) $stint['effective_from']) ?> &rarr; <?= !empty($stint['effective_to']) ? Html::e((string) $stint['effective_to']) : 'Present' ?>
+                                </span>
                             </li>
                         <?php endforeach; ?>
                     </ul>
-                <?php endif; ?>
-            </details>
-        </section>
+                </details>
+            <?php endif; ?>
+
+            <?php if ($isAdmin): ?>
+                <!-- Row cloned by groups.js after a member is added via Fetch. __USER_ID__ is replaced in JS. -->
+                <template id="member-row-template">
+                    <li class="flex items-center justify-between gap-3 py-3.5">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span data-field="initials" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700" aria-hidden="true"></span>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p data-field="full_name" class="truncate text-sm font-medium text-slate-900"></p>
+                                    <?= $badge('member') ?>
+                                </div>
+                                <p data-field="email" class="truncate text-xs text-slate-500"></p>
+                                <p data-field="effective_from" class="truncate text-[11px] text-slate-400"></p>
+                            </div>
+                        </div>
+                        <details class="relative shrink-0">
+                            <summary aria-label="Member actions"
+                                     class="list-none cursor-pointer inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="12" cy="19" r="1.75"/></svg>
+                            </summary>
+                            <div class="absolute right-0 z-20 mt-1.5 w-40 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg space-y-1">
+                                <form method="POST" data-action-template="<?= Html::e(Url::to($groupUrl . '/members/__USER_ID__/role')) ?>">
+                                    <?= Html::csrfField() ?>
+                                    <input type="hidden" name="role" value="admin">
+                                    <button type="submit" class="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50">Make admin</button>
+                                </form>
+                                <form method="POST" data-action-template="<?= Html::e(Url::to($groupUrl . '/members/__USER_ID__/remove')) ?>"
+                                      data-confirm="Remove this member from the group? Their past expenses and deposits are kept.">
+                                    <?= Html::csrfField() ?>
+                                    <button type="submit" class="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-rose-600 hover:bg-rose-50">Remove</button>
+                                </form>
+                            </div>
+                        </details>
+                    </li>
+                </template>
+            <?php endif; ?>
         </div>
 
-        <!-- Right Sidebar: Balances + Members -->
+        <!-- Balances Card (1 col) -->
         <aside class="space-y-6">
-        <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4" aria-labelledby="balances-heading">
+        <section class="sm-card p-5 sm:p-6 space-y-4" aria-labelledby="balances-heading">
             <div class="flex items-center justify-between">
-                <h2 id="balances-heading" class="text-lg font-semibold text-slate-900">Balances</h2>
+                <h2 id="balances-heading" class="text-base font-semibold text-slate-900">Balances</h2>
                 <?php if ($myNetCents > 0): ?>
                     <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 tabular-nums">
                         Owed <?= Html::e(Money::format($myNetCents, $currency)) ?>
@@ -1138,16 +1379,16 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
             </div>
 
             <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                <span class="font-medium text-slate-600">Current Group Balance</span>
+                <span class="font-medium text-slate-600">Available Balance</span>
                 <span class="font-semibold tabular-nums <?= $statGroupBal >= 0 ? 'text-emerald-700' : 'text-rose-700' ?>">
                     <?= Html::e(Money::format($statGroupBal, $currency)) ?>
                 </span>
             </div>
 
             <?php if ($pairwiseDebts === []): ?>
-                <p class="text-sm text-slate-500">No direct inter-member balances from out-of-pocket expenses.</p>
+                <p class="text-xs text-slate-500">No direct out-of-pocket balances.</p>
             <?php else: ?>
-                <ul class="divide-y divide-slate-200">
+                <ul class="divide-y divide-slate-100">
                     <?php foreach ($pairwiseDebts as $debt): ?>
                         <?php
                         $iOwe = (int) $debt['from_user_id'] === $currentUserId;
@@ -1157,19 +1398,13 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                         <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
                             <div class="min-w-0">
                                 <?php if ($iOwe): ?>
-                                    <p class="text-slate-900">
-                                        You owe <span class="font-medium"><?= Html::e($debt['to_name']) ?></span>
-                                    </p>
+                                    <p class="text-slate-900">You owe <span class="font-medium"><?= Html::e($debt['to_name']) ?></span></p>
                                     <p class="text-xs font-semibold tabular-nums text-rose-700"><?= Html::e($debtAmount) ?></p>
                                 <?php elseif ($owedToMe): ?>
-                                    <p class="text-slate-900">
-                                        <span class="font-medium"><?= Html::e($debt['from_name']) ?></span> owes you
-                                    </p>
+                                    <p class="text-slate-900"><span class="font-medium"><?= Html::e($debt['from_name']) ?></span> owes you</p>
                                     <p class="text-xs font-semibold tabular-nums text-emerald-700"><?= Html::e($debtAmount) ?></p>
                                 <?php else: ?>
-                                    <p class="text-slate-700">
-                                        <?= Html::e($debt['from_name']) ?> owes <?= Html::e($debt['to_name']) ?>
-                                    </p>
+                                    <p class="text-slate-700"><?= Html::e($debt['from_name']) ?> owes <?= Html::e($debt['to_name']) ?></p>
                                     <p class="text-xs font-medium tabular-nums text-slate-600"><?= Html::e($debtAmount) ?></p>
                                 <?php endif; ?>
                             </div>
@@ -1201,138 +1436,6 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                 </ul>
             </details>
         </section>
-
-        <!-- Members -->
-        <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4" aria-labelledby="members-heading">
-            <h2 id="members-heading" class="text-lg font-semibold text-slate-900">Members</h2>
-
-            <?php if ($isAdmin && !$isGroupClosed): ?>
-                <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/members')) ?>" data-add-member novalidate class="space-y-2.5">
-                    <?= Html::csrfField() ?>
-                    <label for="member_email" class="block text-sm font-medium text-slate-700">Add a registered user by email</label>
-                    <div class="flex gap-2">
-                        <input type="email" id="member_email" name="email" required maxlength="255" autocomplete="off"
-                               value="<?= Html::e($old['email'] ?? '') ?>"
-                               aria-invalid="<?= isset($errors['email']) ? 'true' : 'false' ?>"
-                               aria-describedby="member_email_error"
-                               placeholder="friend@example.com"
-                               class="block h-10 w-full min-w-0 rounded-lg border px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= isset($errors['email']) ? 'border-rose-500' : 'border-slate-300 focus:border-indigo-500' ?>">
-                        <button type="submit"
-                                class="inline-flex h-10 shrink-0 items-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-50">
-                            Add
-                        </button>
-                    </div>
-                    <div>
-                        <label for="member_effective_from" class="block text-xs font-medium text-slate-600">
-                            Join effective date <span class="font-normal text-slate-400">(for late-joiner expense eligibility)</span>
-                        </label>
-                        <input type="date" id="member_effective_from" name="effective_from"
-                               min="<?= Html::e((string) ($group['start_date'] ?? '')) ?>"
-                               value="<?= Html::e((string) ($old['effective_from'] ?? date('Y-m-d'))) ?>"
-                               class="mt-1 block h-9 w-full rounded-lg border px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 <?= isset($errors['effective_from']) ? 'border-rose-500' : 'border-slate-300' ?>">
-                        <?php if (isset($errors['effective_from'])): ?>
-                            <p class="mt-1 text-xs text-rose-700"><?= Html::e($errors['effective_from']) ?></p>
-                        <?php endif; ?>
-                    </div>
-                    <p id="member_email_error" class="text-xs text-rose-700 <?= isset($errors['email']) ? '' : 'hidden' ?>">
-                        <?= Html::e($errors['email'] ?? '') ?>
-                    </p>
-                    <p data-add-member-status role="status" class="hidden text-xs text-emerald-700"></p>
-                </form>
-            <?php endif; ?>
-
-            <ul class="divide-y divide-slate-200" data-member-list>
-                <?php foreach ($members as $member): ?>
-                    <?php
-                    $memberId = (int) $member['user_id'];
-                    $isSelf = $memberId === $currentUserId;
-                    $memberUrl = $groupUrl . '/members/' . $memberId;
-                    ?>
-                    <li class="py-3 space-y-2">
-                        <div class="flex items-center gap-3">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700" aria-hidden="true">
-                                <?= Html::e(Html::initials((string) $member['full_name'])) ?>
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-slate-900">
-                                    <?= Html::e($member['full_name']) ?><?= $isSelf ? ' <span class="font-normal text-slate-500">(you)</span>' : '' ?>
-                                </p>
-                                <p class="truncate text-xs text-slate-500"><?= Html::e($member['email']) ?></p>
-                                <p class="truncate text-[11px] text-slate-400">Effective from <?= Html::e((string) ($member['effective_from'] ?? '')) ?></p>
-                            </div>
-                            <?= $badge((string) $member['role']) ?>
-                        </div>
-
-                        <?php if ($isAdmin && !$isSelf && !$isGroupClosed): ?>
-                            <div class="flex flex-wrap gap-2 pl-12">
-                                <form method="POST" action="<?= Html::e(Url::to($memberUrl . '/role')) ?>">
-                                    <?= Html::csrfField() ?>
-                                    <?php if ($member['role'] === 'admin'): ?>
-                                        <input type="hidden" name="role" value="member">
-                                        <button type="submit" class="<?= $smallButton ?> border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Make member</button>
-                                    <?php else: ?>
-                                        <input type="hidden" name="role" value="admin">
-                                        <button type="submit" class="<?= $smallButton ?> border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Make admin</button>
-                                    <?php endif; ?>
-                                </form>
-                                <form method="POST" action="<?= Html::e(Url::to($memberUrl . '/remove')) ?>"
-                                      data-confirm="Remove <?= Html::e($member['full_name']) ?> from this group? Their past expenses and deposits are kept.">
-                                    <?= Html::csrfField() ?>
-                                    <button type="submit" class="<?= $smallButton ?> text-rose-700 hover:bg-rose-50">Remove</button>
-                                </form>
-                            </div>
-                        <?php endif; ?>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-
-            <?php if ($membershipHistory !== []): ?>
-                <details class="border-t border-slate-200 pt-3">
-                    <summary class="cursor-pointer text-xs font-medium text-slate-600 hover:text-slate-900">
-                        Membership history (<?= count($membershipHistory) ?> records)
-                    </summary>
-                    <ul class="mt-2.5 space-y-1.5 text-xs text-slate-600">
-                        <?php foreach ($membershipHistory as $stint): ?>
-                            <li class="flex items-center justify-between gap-2">
-                                <span class="truncate font-medium text-slate-800"><?= Html::e((string) $stint['full_name']) ?></span>
-                                <span class="shrink-0 tabular-nums text-slate-500">
-                                    <?= Html::e((string) $stint['effective_from']) ?> &rarr; <?= !empty($stint['effective_to']) ? Html::e((string) $stint['effective_to']) : 'Present' ?>
-                                </span>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </details>
-            <?php endif; ?>
-
-            <?php if ($isAdmin): ?>
-                <!-- Row cloned by groups.js after a member is added via Fetch. __USER_ID__ is replaced in JS. -->
-                <template id="member-row-template">
-                    <li class="py-3 space-y-2">
-                        <div class="flex items-center gap-3">
-                            <span data-field="initials" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700" aria-hidden="true"></span>
-                            <div class="min-w-0 flex-1">
-                                <p data-field="full_name" class="truncate text-sm font-medium text-slate-900"></p>
-                                <p data-field="email" class="truncate text-xs text-slate-500"></p>
-                                <p data-field="effective_from" class="truncate text-[11px] text-slate-400"></p>
-                            </div>
-                            <?= $badge('member') ?>
-                        </div>
-                        <div class="flex flex-wrap gap-2 pl-12">
-                            <form method="POST" data-action-template="<?= Html::e(Url::to($groupUrl . '/members/__USER_ID__/role')) ?>">
-                                <?= Html::csrfField() ?>
-                                <input type="hidden" name="role" value="admin">
-                                <button type="submit" class="<?= $smallButton ?> border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Make admin</button>
-                            </form>
-                            <form method="POST" data-action-template="<?= Html::e(Url::to($groupUrl . '/members/__USER_ID__/remove')) ?>"
-                                  data-confirm="Remove this member from the group? Their past expenses and deposits are kept.">
-                                <?= Html::csrfField() ?>
-                                <button type="submit" class="<?= $smallButton ?> text-rose-700 hover:bg-rose-50">Remove</button>
-                            </form>
-                        </div>
-                    </li>
-                </template>
-            <?php endif; ?>
-        </div>
         </aside>
-    </div>
+    </div><!-- /tab-panel-members -->
 </section>

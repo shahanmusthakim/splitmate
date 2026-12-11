@@ -34,26 +34,27 @@ $notifUnreadCount = $authUser !== null ? (new \App\Models\Notification())->unrea
     </script>
     <link rel="stylesheet" href="<?= Html::e(Url::asset('css/app.css')) ?>">
 </head>
-<body class="min-h-screen bg-slate-50 font-sans text-slate-700 antialiased flex flex-col">
+<body class="min-h-screen bg-[#F8FAFC] font-sans text-slate-700 antialiased flex flex-col">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white">
         Skip to main content
     </a>
 
-    <header class="border-b border-slate-200 bg-white">
+    <?php $currentPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/'; ?>
+    <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm">
         <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-            <a href="<?= Html::e(Url::to('/')) ?>" class="flex items-center gap-2.5 text-slate-900 font-semibold text-lg tracking-tight">
-                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm font-bold">S</span>
+            <a href="<?= Html::e(Url::to('/')) ?>" class="flex items-center gap-2.5 text-slate-900 font-semibold text-base tracking-tight">
+                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm font-bold shadow-sm">S</span>
                 <span><?= Html::e(Config::get('app.name', 'SplitMate')) ?></span>
             </a>
 
-            <nav aria-label="Primary" class="flex flex-wrap items-center gap-1.5 sm:gap-3">
+            <nav aria-label="Primary" class="flex flex-wrap items-center gap-1 sm:gap-2">
                 <?php if ($authUser !== null): ?>
                     <a href="<?= Html::e(Url::to('/dashboard')) ?>"
-                       class="inline-flex h-9 items-center rounded-lg px-2.5 sm:px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                       class="inline-flex h-9 items-center rounded-lg px-2.5 sm:px-3 text-sm font-medium transition-colors <?= str_contains($currentPath, '/dashboard') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' ?>">
                         Dashboard
                     </a>
                     <a href="<?= Html::e(Url::to('/groups')) ?>"
-                       class="inline-flex h-9 items-center rounded-lg px-2.5 sm:px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                       class="inline-flex h-9 items-center rounded-lg px-2.5 sm:px-3 text-sm font-medium transition-colors <?= str_contains($currentPath, '/groups') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' ?>">
                         Groups
                     </a>
 

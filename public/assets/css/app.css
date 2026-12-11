@@ -1,4 +1,56 @@
-/* SplitMate custom base styles */
+/* SplitMate Fintech SaaS Design Tokens & Base Styles */
+
+:root {
+    --sm-bg: #f8fafc;
+    --sm-surface: #ffffff;
+    --sm-border: #e2e8f0;
+    --sm-text: #0f172a;
+    --sm-muted: #64748b;
+    --sm-accent: #4f46e5;
+}
+
+.sm-card {
+    background-color: var(--sm-surface);
+    border: 1px solid var(--sm-border);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
+}
+
+.sm-tab-nav {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--sm-border);
+}
+
+.sm-tab-nav::-webkit-scrollbar {
+    display: none;
+}
+
+.sm-tab-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--sm-muted);
+    border-bottom: 2px solid transparent;
+    transition: color 150ms ease, border-color 150ms ease;
+}
+
+.sm-tab-btn:hover {
+    color: var(--sm-text);
+}
+
+.sm-tab-btn[aria-selected="true"] {
+    color: var(--sm-accent);
+    border-bottom-color: var(--sm-accent);
+    font-weight: 600;
+}
 
 @media (prefers-reduced-motion: reduce) {
     *,
