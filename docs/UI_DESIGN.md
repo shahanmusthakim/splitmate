@@ -78,7 +78,7 @@
 
 - Sizes: `sm` (h-8), `md` (h-10, default), `lg` (h-11, landing/auth). Mobile tap targets ≥ 44 px.
 - States: `focus-visible:ring-2 ring-indigo-500 ring-offset-2`, `disabled:opacity-50 disabled:cursor-not-allowed`.
-- **Loading:** label replaced by spinner + "Saving…", button disabled, `aria-busy="true"` — prevents double submission of expenses/settlements.
+- **Loading:** label replaced by spinner + "Saving…", button disabled, `aria-busy="true"` — prevents double submission of deposits and expenses.
 
 ### 2.5 Form Inputs
 
@@ -96,7 +96,7 @@
 |---|---|
 | **Stat card** | Overline label, large figure, small context line ("across 2 groups"). Colored left accent only for owe/owed cards. |
 | **Group card** | Group name, member avatars (max 4 + "+N"), your net balance in the group with label. Whole card is a link. |
-| **Balance row card** | Avatar, name, "owes you $20.88" / "you owe $6.03", optional "Settle" button. |
+| **Balance row card** | Avatar, name, net deposit/paid/share breakdown, balanced/credit/shortfall status. |
 | **Section card** | Title + optional action in header, content, optional "View all" footer link. |
 
 ### 2.7 Tables
@@ -116,12 +116,12 @@
 | Inactive | `bg-slate-100 text-slate-500` (with "Inactive" text) |
 | Confirmed | `bg-emerald-50 text-emerald-700` |
 | Pending | `bg-amber-50 text-amber-700` |
-| Settled up | `bg-slate-100 text-slate-600` |
+| Balanced | `bg-slate-100 text-slate-600` |
 | Owes you / You owe | emerald / rose tints |
 
 ### 2.9 Navigation
 
-- **Desktop (`lg+`):** fixed left sidebar (w-64): logo, nav items (Dashboard, Groups, Settlements, Profile), "New group" button, user menu at bottom (name, email, Log out).
+- **Desktop (`lg+`):** fixed left sidebar / top bar: logo, nav items (Dashboard, Groups, Notifications, Profile), "New group" button, user menu (name, email, Log out).
 - **Tablet & mobile (`< lg`):** top bar (logo, page title, avatar menu) + **bottom tab bar** with 4 icons + labels. Active tab in indigo with `aria-current="page"`.
 - Group pages show a **breadcrumb**: Groups / Apartment 4B.
 - "Skip to main content" link as the first focusable element.
@@ -131,7 +131,7 @@
 - Centered panel `max-w-md rounded-xl bg-white p-6` over `bg-slate-900/50` backdrop; on mobile it becomes a bottom sheet (full width, rounded top).
 - `role="dialog"`, `aria-modal="true"`, `aria-labelledby` → title.
 - Focus moves into the modal, is trapped while open, and returns to the trigger on close. `Esc` and backdrop click close it (except while saving).
-- Used for: **Record settlement**, **Add member**, **Confirm remove member**, **Confirm delete group**.
+- Used for: **Add member**, **Confirm remove member**, **Confirm delete group**, **Confirm reverse**.
 
 ### 2.11 Loading, Empty and Error States
 
@@ -157,13 +157,12 @@ flowchart LR
     S --> LG
     LG --> D["Dashboard"]
     D --> GL["Groups list"]
-    D --> SH["Settlement history"]
+    D --> N["Notifications"]
     D --> P["Profile"]
     GL --> GC["Create group"]
     GC --> GD["Group details"]
     GL --> GD
     GD --> AE["Add expense"]
-    GD --> SM["Settle modal"]
     GD --> AM["Add member modal"]
     AE --> GD
 ```
@@ -178,7 +177,7 @@ flowchart LR
 - Top nav: logo · "Log in" (secondary) · "Sign up" (primary).
 - Hero: headline "Split shared expenses without the awkward math", one-line subtext, two CTAs.
 - Static product preview card (a mini balance list rendered in HTML, not an image).
-- 3 feature blocks: Groups · Equal splits to the cent · Settle up.
+- 3 feature blocks: Group fund pools · Equal splits to the cent · Individual fine isolation.
 - "How it works" 3 numbered steps.
 - Footer: project name, university project note, GitHub link.
 
@@ -197,7 +196,7 @@ Desktop (lg+)
 │          │                                                        │
 │ ▣ Dash   │ ┌─────────┐ ┌─────────┐ ┌──────────┐ ┌──────────┐      │
 │ ▢ Groups │ │ GROUPS  │ │YOU PAID │ │ YOU OWE  │ │OWED TO YOU│     │
-│ ▢ Settle │ │   2     │ │ $150.40 │ │ $75.54   │ │ $20.88   │      │
+│ ▢ Alerts │ │   2     │ │ $150.40 │ │ $75.54   │ │ $20.88   │      │
 │ ▢ Profile│ └─────────┘ └─────────┘ └──────────┘ └──────────┘      │
 │          │ ┌───────────────────────────────┐ ┌──────────────────┐ │
 │[New group│ │ Monthly spending (bar chart)  │ │ Your balances    │ │
@@ -206,12 +205,12 @@ Desktop (lg+)
 │          │ ┌───────────────────────────────┐ │ Charlie owes you │ │
 │ Bob Smith│ │ Recent expenses (5)  View all │ └──────────────────┘ │
 │ Log out  │ ├───────────────────────────────┤ ┌──────────────────┐ │
-│          │ │ ...                           │ │Recent settlements│ │
+│          │ │ ...                           │ │Fines & extra bills│
 └──────────┴─┴───────────────────────────────┴─┴──────────────────┴─┘
 
 Mobile (< md): single column in this order —
 stat cards (2×2 grid) → Your balances → Monthly chart → Recent expenses
-→ Recent settlements → bottom tab bar
+→ Your fines & extra bills → bottom tab bar
 ```
 
 **Metric definitions** (so the backend in Phase 9 matches the UI exactly):
@@ -227,7 +226,7 @@ stat cards (2×2 grid) → Your balances → Monthly chart → Recent expenses
 ### 4.5 Groups List
 - Header: "Groups" + "New group" (primary).
 - Responsive grid of group cards: 1 col mobile, 2 col `md`, 3 col `xl`.
-- Each card: name, member avatars, role badge, "You owe \$67.71" / "You are owed \$14.85" / "Settled up".
+- Each card: name, member avatars, type/status badges, role badge, "You owe \$67.71" / "You are owed \$14.85" / "Balanced".
 - Empty state: "You're not in any groups yet" + "Create your first group".
 
 ### 4.6 Create Group
@@ -241,34 +240,25 @@ stat cards (2×2 grid) → Your balances → Monthly chart → Recent expenses
 Desktop (lg+)
 Groups / Weekend Trip
 ┌───────────────────────────────────────────────────────────────────┐
-│ Weekend Trip  [Admin]                [Settle up] [+ Add expense]  │
+│ Weekend Trip  [Admin]                     [Export CSV] [+ Add expense] │
 │ Beach trip expenses — gas, hotel, and food · 3 members · USD     │
 └───────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────┐ ┌────────────────────────┐
-│ Expenses     [Search…]                 │ │ Your balances          │
-│ Date   Description  Paid by  Amt  Share│ │ Alice  you owe $61.67 ▸│
-│ Nov 24 Dinner…      Diana   78.50 26.17│ │ Diana  you owe  $7.84 ▸│
-│ Nov 23 Hotel…       Alice  240.00 80.00│ ├────────────────────────┤
+│ Deposits, Expenses & Individual Bills  │ │ Balances & Pool Fund   │
+│ Date   Description  Paid by  Amt  Share│ │ Group Balance: Total   │
+│ Nov 24 Dinner…      Pool    78.50 26.17│ │ Deposits − Expenses    │
+│ Nov 23 Hotel…       Pool   240.00 80.00│ ├────────────────────────┤
 │ Nov 23 Gas…         You     55.00 18.34│ │ Members      [+ Add]   │
 └────────────────────────────────────────┘ │ Bob (you)   Admin      │
                                            │ Alice       Member  ✕  │
-┌────────────────────────────────────────┐ │ Diana       Member  ✕  │
-│ Settlements in this group              │ └────────────────────────┘
-└────────────────────────────────────────┘
+                                           │ Diana       Member  ✕  │
+                                           └────────────────────────┘
 
 Mobile: header → action buttons (full width, side by side)
-→ tabs [Expenses | Balances | Members | Settlements]
+→ sections [Dashboard | Deposits | Expenses | Balances | Members | Periods]
 ```
 
-- **Admin-only UI** (Add member, remove ✕, Edit/Delete group in a "⋯" menu) is hidden for members. *The server will enforce this independently in Phase 6.*
-- Each balance row you owe has a "Settle" shortcut that opens the modal pre-filled.
-
-**Record settlement modal**
-- Pay to: select listing **only members you owe**, each showing the outstanding amount.
-- Amount: pre-filled with the full outstanding amount; helper "Max \$61.67". Client blocks 0, negatives, >2 decimals, and values above the max.
-- Date: defaults to today.
-- Summary line: "Bob pays Alice \$61.67 · remaining after: \$0.00".
-- Buttons: Cancel · Record settlement (loading state).
+- **Admin-only UI** (Deposit form, Individual charge form, `+ Add expense`, Edit/Reverse controls, Add/remove members, Edit/Delete group) is hidden for members and enforced on every backend POST route (`403 Forbidden`).
 
 ### 4.8 Add Expense (full page, `?group=` context)
 - Breadcrumb back to group.
@@ -276,16 +266,14 @@ Mobile: header → action buttons (full width, side by side)
 - **Live split preview** (right column on desktop, below on mobile): shows each participant's share using the integer-cent rule from DATABASE_DESIGN §7, e.g. \$100.00 / 3 → \$33.34, \$33.33, \$33.33, with a "Total \$100.00 ✓" check line.
 - Actions: Cancel · Save expense.
 
-### 4.9 Settlement History
-- Header: "Settlements" + group filter select ("All groups", per group) + direction filter (All / Paid by me / Paid to me).
-- Desktop table: Date · Group · From → To · Amount · Status. Mobile: stacked list.
-- Rows involving you phrased as "You paid Alice" / "Charlie paid you".
-- Empty state: "No settlements yet".
+### 4.9 Monthly Financial Period Reports
+- Admin opens/closes/publishes monthly financial cycles (`YYYY-MM`); members inspect published/active period reports at `/groups/{id}/periods/{periodId}`.
+- Shows period total deposits, total group expenses, period balance (`Deposits - Group Expenses`), partial-month participation flags, and privacy-scoped individual charges.
 
 ### 4.10 User Profile
-- Card 1 — Profile: avatar initials, Full name (editable), Email (read-only in MVP), "Member since".
-- Card 2 — Summary: groups count, total paid, settlements made.
-- Save changes button with success toast. (Password change is out of MVP scope per REQUIREMENTS §10.2.)
+- Card 1 — Profile: avatar initials, Full name (editable), Email (read-only), "Member since".
+- Card 2 — Summary: groups count, total expenses paid.
+- Save changes button + separate password update card with success toast.
 
 ### 4.11 404 Page
 - Centered: "404" overline, "Page not found", short text, "Go to dashboard" (primary) and "Back to home" (link). Works without the app shell so it can be shown to guests too.
@@ -333,7 +321,7 @@ prototype/
 ├── group-create.html
 ├── group.html            Group details (?id=1 or ?id=2)
 ├── expense-add.html      (?group=1)
-├── settlements.html
+├── settlements.html      *(Historical Phase 3 static file; removed in final application)*
 ├── profile.html
 ├── 404.html
 ├── components.html       Living style guide of the design system
@@ -388,6 +376,6 @@ The prototypes are a design artifact, not application code. In Phase 4 they are 
 | 3 | `style(ui): add landing, signup and login prototypes` |
 | 4 | `style(ui): add dashboard prototype with monthly spending chart` |
 | 5 | `style(ui): add groups list and create group prototypes` |
-| 6 | `style(ui): add group details prototype with settlement modal` |
+| 6 | `style(ui): add group details prototype with settlement modal` *(Historical Phase 3 — settlement UI removed later)* |
 | 7 | `style(ui): add expense form prototype with live split preview` |
-| 8 | `style(ui): add settlement history, profile and 404 prototypes` |
+| 8 | `style(ui): add settlement history, profile and 404 prototypes` *(Historical Phase 3 — settlement UI removed later)* |

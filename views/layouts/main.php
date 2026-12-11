@@ -56,10 +56,6 @@ $notifUnreadCount = $authUser !== null ? (new \App\Models\Notification())->unrea
                        class="inline-flex h-9 items-center rounded-lg px-2.5 sm:px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
                         Groups
                     </a>
-                    <a href="<?= Html::e(Url::to('/settlements')) ?>"
-                       class="inline-flex h-9 items-center rounded-lg px-2.5 sm:px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
-                        Settlements
-                    </a>
 
                     <!-- Notification Bell Dropdown -->
                     <div class="relative"

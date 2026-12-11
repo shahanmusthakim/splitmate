@@ -24,14 +24,13 @@ use App\Helpers\Csv;
 use App\Models\Expense;
 use App\Models\ExpenseSplit;
 use App\Models\Group;
+use App\Models\GroupDeposit;
 use App\Models\GroupMember;
-use App\Models\Settlement;
 use App\Models\User;
-use App\Services\BalanceService;
+use App\Services\DepositService;
 use App\Services\ExpenseService;
 use App\Services\ExportService;
 use App\Services\GroupService;
-use App\Services\SettlementService;
 use App\Services\SplitService;
 
 if (!isset($_SESSION)) {
@@ -46,7 +45,7 @@ final class ExportTestRunner
     public function run(): int
     {
         $tests = [
-            'testAuthorizedExportContainsExpensesSettlementsAndNoPrivateData',
+            'testAuthorizedExportContainsDepositsExpensesAndNoPrivateData',
             'testEmptyGroupExportsValidHeaderOnlyCsv',
             'testSpecialCharactersCommasQuotesAndUnicodeRoundTripCleanly',
             'testFormulaInjectionPayloadsAreNeutralized',
@@ -202,24 +201,6 @@ final class ExportTestRunner
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT
             )'
         );
-        $pdo->exec(
-            'CREATE TABLE settlements (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                group_id INTEGER NOT NULL,
-                paid_by INTEGER NOT NULL,
-                paid_to INTEGER NOT NULL,
-                amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
-                settlement_date DATE NOT NULL,
-                created_by INTEGER NOT NULL,
-                status TEXT NOT NULL DEFAULT "confirmed",
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                CHECK (paid_by != paid_to),
-                FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE,
-                FOREIGN KEY (paid_by) REFERENCES users(id) ON DELETE RESTRICT,
-                FOREIGN KEY (paid_to) REFERENCES users(id) ON DELETE RESTRICT,
-                FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
-            )'
-        );
         $pdo->exec('CREATE TABLE individual_expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, financial_period_id INTEGER NULL, expense_type TEXT NOT NULL DEFAULT "extra_bill", description VARCHAR(255) NOT NULL, amount DECIMAL(10,2) NOT NULL CHECK (amount > 0), expense_date DATE NOT NULL, status TEXT NOT NULL DEFAULT "active", created_by INTEGER NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_by INTEGER NULL, updated_at DATETIME NULL, reversed_by INTEGER NULL, reversed_at DATETIME NULL, reversal_reason VARCHAR(255) NULL, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE, FOREIGN KEY (user_id) REFERENCES users(id), FOREIGN KEY (financial_period_id) REFERENCES financial_periods(id) ON DELETE SET NULL)');
         $pdo->exec('CREATE TABLE membership_history (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, role TEXT NOT NULL DEFAULT "member", effective_from DATE NOT NULL, effective_to DATE NULL, added_by INTEGER NULL, removed_by INTEGER NULL, note VARCHAR(255) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
         $pdo->exec('CREATE TABLE audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, actor_user_id INTEGER NOT NULL, entity_type VARCHAR(40) NOT NULL, entity_id INTEGER NOT NULL, action VARCHAR(40) NOT NULL, target_user_id INTEGER NULL, before_state TEXT NULL, after_state TEXT NULL, reason VARCHAR(255) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
@@ -241,14 +222,13 @@ final class ExportTestRunner
         $groupService = new GroupService($groups, $members, $users);
         $expenses = new Expense($pdo);
         $splits = new ExpenseSplit($pdo);
-        $settlements = new Settlement($pdo);
+        $deposits = new GroupDeposit($pdo);
 
-        $expenseService = new ExpenseService($expenses, $splits, $members, $groupService, new SplitService());
-        $balanceService = new BalanceService($pdo, $groupService, $members);
-        $settlementService = new SettlementService($settlements, $groups, $members, $groupService, $balanceService);
-        $exportService = new ExportService($groupService, $expenses, $splits, $settlements);
+        $depositService = new DepositService($deposits, $groups, $members, $groupService);
+        $expenseService = new ExpenseService($expenses, $splits, $members, $groupService, new SplitService(), $deposits, $groups);
+        $exportService = new ExportService($groupService, $expenses, $splits, $deposits);
 
-        return [$groupService, $expenseService, $settlementService, $exportService];
+        return [$groupService, $expenseService, $depositService, $exportService];
     }
 
     /** @return array<int, array<int, string>> */
@@ -299,42 +279,42 @@ final class ExportTestRunner
         throw new RuntimeException($message . ' (no HttpException thrown)');
     }
 
-    private function testAuthorizedExportContainsExpensesSettlementsAndNoPrivateData(PDO $pdo): void
+    private function testAuthorizedExportContainsDepositsExpensesAndNoPrivateData(PDO $pdo): void
     {
         $alice = $this->createUser($pdo, 'Alice Johnson', 'alice@example.com');
         $bob = $this->createUser($pdo, 'Bob Smith', 'bob@example.com');
-        [$gs, $es, $ss, $ex] = $this->makeServices($pdo);
+        [$gs, $es, $ds, $ex] = $this->makeServices($pdo);
 
         $gid = (int) $gs->create($alice, ['name' => 'Apartment 4B', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
         $gs->addMember($gid, $alice, 'bob@example.com', '2026-11-01');
 
+        $ds->create($gid, $alice, [
+            'user_id'      => (string) $bob,
+            'amount'       => '100.00',
+            'deposit_date' => '2026-11-28',
+            'note'         => 'Monthly pool deposit',
+        ]);
         $es->create($gid, $alice, [
             'description'  => 'Groceries',
             'amount'       => '50.00',
             'expense_date' => '2026-11-20',
-            'paid_by'      => (string) $alice,
+            'paid_by'      => '',
             'participants' => [(string) $alice, (string) $bob],
-        ]);
-        $ss->record($gid, $alice, [
-            'paid_by'         => (string) $bob,
-            'paid_to'         => (string) $alice,
-            'amount'          => '15.00',
-            'settlement_date' => '2026-11-28',
         ]);
 
         $out = $ex->buildGroupCsv($gid, $bob, '2026-11-30');
         $this->assertSame('splitmate-apartment-4b-2026-11-30.csv', $out['filename'], 'Useful filename with slug and date');
-        $this->assertSame(2, $out['row_count'], '1 expense + 1 settlement exported');
+        $this->assertSame(2, $out['row_count'], '1 deposit + 1 expense exported');
         $this->assertTrue(str_starts_with($out['content'], "\xEF\xBB\xBF"), 'Includes UTF-8 BOM for Excel');
         $this->assertTrue(!str_contains($out['content'], 'alice@example.com'), 'Must not leak user email');
         $this->assertTrue(!str_contains($out['content'], '$2y$'), 'Must not leak password hashes');
+        $this->assertTrue(!str_contains($out['content'], 'Settlement'), 'No Settlement rows exported');
 
         $rows = $this->parseCsv($out['content']);
         $this->assertSame(3, count($rows), 'Header + 2 rows');
         $this->assertSame('Type', $rows[0][0], 'Header row starts with Type');
-        $this->assertSame('Settlement', $rows[1][0], 'Newest record (2026-11-28 settlement) first');
-        $this->assertSame('15.00', $rows[1][3], 'Settlement amount unprefixed');
-        $this->assertSame('Confirmed', $rows[1][7], 'Settlement status shown');
+        $this->assertSame('Deposit', $rows[1][0], 'Newest record (2026-11-28 deposit) first');
+        $this->assertSame('100.00', $rows[1][3], 'Deposit amount unprefixed');
         $this->assertSame('Expense', $rows[2][0], 'Expense row second');
         $this->assertSame('50.00', $rows[2][3], 'Expense amount exact decimal');
         $this->assertSame('Alice Johnson: 25.00; Bob Smith: 25.00', $rows[2][7], 'Per-person share breakdown included');

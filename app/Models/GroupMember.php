@@ -11,7 +11,7 @@ use PDO;
  * Data-access model for the `group_members` table.
  *
  * Members are never deleted. Leaving or being removed sets
- * status = 'inactive', so historical expenses and settlements that
+ * status = 'inactive', so historical deposits and expenses that
  * reference the user stay intact (business rule 7).
  */
 final class GroupMember

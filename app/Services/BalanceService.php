@@ -7,7 +7,6 @@ namespace App\Services;
 use App\Core\Database;
 use App\Helpers\Money;
 use App\Models\GroupMember;
-use App\Models\Settlement;
 use LogicException;
 use PDO;
 
@@ -15,9 +14,10 @@ use PDO;
  * Dynamic, float-free group balance and pairwise debt calculation service.
  *
  * Balances are never stored as mutable columns. They are derived strictly
- * from `expenses`, `expense_splits`, and `confirmed` `settlements` in
- * integer cents so there is a single source of truth and exact zero-sum
- * conservation across every group.
+ * from active `group_deposits`, `expenses`, and `expense_splits` in integer
+ * cents. Shared Group Balance follows:
+ *   Current Balance = Total Deposits - Total Group Expenses
+ * Individual expenses/fines remain separate and do not alter group balance.
  */
 final class BalanceService
 {
@@ -40,23 +40,14 @@ final class BalanceService
         return $this->pdo ??= Database::connection();
     }
 
-    private function lockClause(bool $forUpdate): string
-    {
-        if (!$forUpdate) {
-            return '';
-        }
-
-        return $this->db()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
-    }
-
     /**
      * Full balance summary for a group, verifying the viewer is an active member.
      *
      * Member net balance formula:
-     *   net = (total_paid - total_share) + (settlements_paid - settlements_received)
-     *   > 0 : should receive money
-     *   < 0 : owes money
-     *   = 0 : settled up
+     *   net = deposits_cents + paid_cents - share_cents
+     *   > 0 : positive contribution / owed from direct expenses
+     *   < 0 : net shortfall / owes member or pool
+     *   = 0 : balanced
      *
      * @return array<string, mixed>
      */
@@ -66,22 +57,20 @@ final class BalanceService
         $activeMembers = $this->members->activeMembers($groupId);
 
         // Include all active members plus any former members with financial history
-        // so the group's member balances always sum to exactly 0.
+        // so the group's member balances always sum to the available pool balance.
         $people = [];
         foreach ($activeMembers as $member) {
             $uid = (int) $member['user_id'];
             $people[$uid] = [
-                'user_id'                    => $uid,
-                'full_name'                  => (string) $member['full_name'],
-                'active'                     => true,
-                'deposits_cents'             => 0,
-                'paid_cents'                 => 0,
-                'share_cents'                => 0,
-                'pool_share_cents'           => 0,
-                'pool_balance_cents'         => 0,
-                'settlements_paid_cents'     => 0,
-                'settlements_received_cents' => 0,
-                'net_cents'                  => 0,
+                'user_id'            => $uid,
+                'full_name'          => (string) $member['full_name'],
+                'active'             => true,
+                'deposits_cents'     => 0,
+                'paid_cents'         => 0,
+                'share_cents'        => 0,
+                'pool_share_cents'   => 0,
+                'pool_balance_cents' => 0,
+                'net_cents'          => 0,
             ];
         }
 
@@ -100,10 +89,12 @@ final class BalanceService
         $expenses = $this->fetchExpenses($groupId);
         $expensePayers = [];
         $poolExpenseIds = [];
+        $totalGroupExpensesCents = 0;
         $totalPoolExpensesCents = 0;
         foreach ($expenses as $expense) {
             $expId = (int) $expense['id'];
             $cents = Money::fromDecimalString((string) $expense['amount']);
+            $totalGroupExpensesCents += $cents;
             if ($expense['paid_by'] === null) {
                 $poolExpenseIds[$expId] = true;
                 $totalPoolExpensesCents += $cents;
@@ -116,8 +107,7 @@ final class BalanceService
             }
         }
 
-        // Pairwise ledger tracks direct net obligations between ordered pairs [a][b]
-        // from optional individually-paid expenses + confirmed settlements.
+        // Pairwise ledger tracks direct obligations from optional individually-paid expenses.
         $pairwise = [];
 
         foreach ($this->fetchSplits($groupId) as $split) {
@@ -138,36 +128,19 @@ final class BalanceService
             }
         }
 
-        foreach ($this->fetchConfirmedSettlements($groupId) as $settlement) {
-            $paidBy = (int) $settlement['paid_by'];
-            $paidTo = (int) $settlement['paid_to'];
-            $cents = Money::fromDecimalString((string) $settlement['amount']);
-
-            if (isset($people[$paidBy])) {
-                $people[$paidBy]['settlements_paid_cents'] += $cents;
-            }
-            if (isset($people[$paidTo])) {
-                $people[$paidTo]['settlements_received_cents'] += $cents;
-            }
-
-            // Paying off debt reduces what $paidBy owes $paidTo.
-            $pairwise[$paidBy][$paidTo] = ($pairwise[$paidBy][$paidTo] ?? 0) - $cents;
-        }
-
-        $groupBalanceCents = $totalDepositsCents - $totalPoolExpensesCents;
+        $currentGroupBalanceCents = $totalDepositsCents - $totalGroupExpensesCents;
+        $poolBalanceCents = $totalDepositsCents - $totalPoolExpensesCents;
         $netSum = 0;
         foreach ($people as &$person) {
             $person['pool_balance_cents'] = $person['deposits_cents'] - $person['pool_share_cents'];
-            $person['net_cents'] =
-                ($person['deposits_cents'] + $person['paid_cents'] - $person['share_cents'])
-                + ($person['settlements_paid_cents'] - $person['settlements_received_cents']);
+            $person['net_cents'] = $person['deposits_cents'] + $person['paid_cents'] - $person['share_cents'];
             $netSum += $person['net_cents'];
         }
         unset($person);
 
-        if ($netSum !== $groupBalanceCents) {
+        if ($netSum !== $poolBalanceCents) {
             throw new LogicException(
-                "Group {$groupId} balance conservation violated (member net sum {$netSum} != pool {$groupBalanceCents})."
+                "Group {$groupId} balance conservation violated (member net sum {$netSum} != pool {$poolBalanceCents})."
             );
         }
 
@@ -184,8 +157,10 @@ final class BalanceService
 
         return [
             'group'                           => $context['group'],
-            'group_balance_cents'             => $groupBalanceCents,
+            'current_group_balance_cents'     => $currentGroupBalanceCents,
+            'group_balance_cents'             => $poolBalanceCents,
             'total_deposits_cents'            => $totalDepositsCents,
+            'total_group_expenses_cents'      => $totalGroupExpensesCents,
             'total_pool_expenses_cents'       => $totalPoolExpensesCents,
             'current_user_pool_balance_cents' => $people[$actorId]['pool_balance_cents'] ?? 0,
             'members'                         => array_values($people),
@@ -195,90 +170,6 @@ final class BalanceService
             'current_user_net_cents'          => $people[$actorId]['net_cents'] ?? 0,
             'net_sum_cents'                   => $netSum,
         ];
-    }
-
-    /**
-     * Exact net amount (in cents) that $debtorId currently owes $creditorId in $groupId.
-     * Returns <= 0 if $debtorId owes nothing to $creditorId.
-     *
-     * When $forUpdate = true inside an active MySQL transaction, relevant
-     * expense_splits and confirmed settlement rows are locked with FOR UPDATE.
-     */
-    public function pairwiseOwedCents(int $groupId, int $debtorId, int $creditorId, bool $forUpdate = false): int
-    {
-        if ($debtorId === $creditorId) {
-            return 0;
-        }
-
-        $lock = $this->lockClause($forUpdate);
-
-        // 1. Direct individual expense splits between these two members in this group.
-        $splitStmt = $this->db()->prepare(
-            "SELECT e.paid_by, es.user_id, es.amount
-             FROM expense_splits es
-             INNER JOIN expenses e ON e.id = es.expense_id
-             WHERE e.group_id = :group_id
-               AND e.status = 'active'
-               AND e.paid_by IS NOT NULL
-               AND (
-                   (e.paid_by = :creditor_a AND es.user_id = :debtor_a)
-                   OR
-                   (e.paid_by = :debtor_b AND es.user_id = :creditor_b)
-               ){$lock}"
-        );
-        $splitStmt->execute([
-            'group_id'   => $groupId,
-            'creditor_a' => $creditorId,
-            'debtor_a'   => $debtorId,
-            'debtor_b'   => $debtorId,
-            'creditor_b' => $creditorId,
-        ]);
-
-        $debtorSplitsOnCreditor = 0;
-        $creditorSplitsOnDebtor = 0;
-        foreach ($splitStmt->fetchAll() as $row) {
-            $cents = Money::fromDecimalString((string) $row['amount']);
-            if ((int) $row['paid_by'] === $creditorId && (int) $row['user_id'] === $debtorId) {
-                $debtorSplitsOnCreditor += $cents;
-            } elseif ((int) $row['paid_by'] === $debtorId && (int) $row['user_id'] === $creditorId) {
-                $creditorSplitsOnDebtor += $cents;
-            }
-        }
-
-        // 2. Confirmed settlements between these two members in this group.
-        $settleStmt = $this->db()->prepare(
-            "SELECT paid_by, paid_to, amount
-             FROM settlements
-             WHERE group_id = :group_id
-               AND status = :status
-               AND (
-                   (paid_by = :debtor_a AND paid_to = :creditor_a)
-                   OR
-                   (paid_by = :creditor_b AND paid_to = :debtor_b)
-               ){$lock}"
-        );
-        $settleStmt->execute([
-            'group_id'   => $groupId,
-            'status'     => Settlement::STATUS_CONFIRMED,
-            'debtor_a'   => $debtorId,
-            'creditor_a' => $creditorId,
-            'creditor_b' => $creditorId,
-            'debtor_b'   => $debtorId,
-        ]);
-
-        $settledDebtorToCreditor = 0;
-        $settledCreditorToDebtor = 0;
-        foreach ($settleStmt->fetchAll() as $row) {
-            $cents = Money::fromDecimalString((string) $row['amount']);
-            if ((int) $row['paid_by'] === $debtorId && (int) $row['paid_to'] === $creditorId) {
-                $settledDebtorToCreditor += $cents;
-            } elseif ((int) $row['paid_by'] === $creditorId && (int) $row['paid_to'] === $debtorId) {
-                $settledCreditorToDebtor += $cents;
-            }
-        }
-
-        return ($debtorSplitsOnCreditor - $creditorSplitsOnDebtor)
-            - ($settledDebtorToCreditor - $settledCreditorToDebtor);
     }
 
     // ------------------------------------------------------------------
@@ -321,25 +212,9 @@ final class BalanceService
         return $stmt->fetchAll();
     }
 
-    /** @return array<int, array<string, mixed>> */
-    private function fetchConfirmedSettlements(int $groupId): array
-    {
-        $stmt = $this->db()->prepare(
-            'SELECT paid_by, paid_to, amount
-             FROM settlements
-             WHERE group_id = :group_id AND status = :status'
-        );
-        $stmt->execute([
-            'group_id' => $groupId,
-            'status'   => Settlement::STATUS_CONFIRMED,
-        ]);
-
-        return $stmt->fetchAll();
-    }
-
     /**
      * Include inactive members who appear in historical group transactions
-     * so net balances remain complete and zero-sum.
+     * so net balances remain accurate.
      *
      * @param array<int, array<string, mixed>> $people
      */
@@ -357,17 +232,15 @@ final class BalanceService
             $uid = (int) $row['user_id'];
             if (!isset($people[$uid])) {
                 $people[$uid] = [
-                    'user_id'                    => $uid,
-                    'full_name'                  => (string) $row['full_name'],
-                    'active'                     => false,
-                    'deposits_cents'             => 0,
-                    'paid_cents'                 => 0,
-                    'share_cents'                => 0,
-                    'pool_share_cents'           => 0,
-                    'pool_balance_cents'         => 0,
-                    'settlements_paid_cents'     => 0,
-                    'settlements_received_cents' => 0,
-                    'net_cents'                  => 0,
+                    'user_id'            => $uid,
+                    'full_name'          => (string) $row['full_name'],
+                    'active'             => false,
+                    'deposits_cents'     => 0,
+                    'paid_cents'         => 0,
+                    'share_cents'        => 0,
+                    'pool_share_cents'   => 0,
+                    'pool_balance_cents' => 0,
+                    'net_cents'          => 0,
                 ];
             }
         }

@@ -11,18 +11,16 @@ use App\Models\ExpenseSplit;
 use App\Models\GroupDeposit;
 use App\Models\GroupMember;
 use App\Models\IndividualExpense;
-use App\Models\Settlement;
 
 /**
  * Generates spreadsheet-safe CSV exports of a group's active deposit,
- * expense, individual charge, and settlement history respecting role privacy.
+ * expense, and individual charge history respecting role privacy.
  */
 final class ExportService
 {
     private GroupService $groupService;
     private Expense $expenses;
     private ExpenseSplit $splits;
-    private Settlement $settlements;
     private GroupDeposit $deposits;
     private IndividualExpense $individualExpenses;
 
@@ -30,20 +28,18 @@ final class ExportService
         ?GroupService $groupService = null,
         ?Expense $expenses = null,
         ?ExpenseSplit $splits = null,
-        ?Settlement $settlements = null,
         ?GroupDeposit $deposits = null,
         ?IndividualExpense $individualExpenses = null
     ) {
         $this->groupService = $groupService ?? new GroupService();
         $this->expenses = $expenses ?? new Expense();
         $this->splits = $splits ?? new ExpenseSplit();
-        $this->settlements = $settlements ?? new Settlement();
         $this->deposits = $deposits ?? new GroupDeposit();
         $this->individualExpenses = $individualExpenses ?? new IndividualExpense();
     }
 
     /**
-     * Export active deposits, expenses, settlements, and visible individual charges in $groupId.
+     * Export active deposits, expenses, and visible individual charges in $groupId.
      *
      * @return array{filename: string, content: string, row_count: int}
      */
@@ -57,7 +53,6 @@ final class ExportService
         $expenseRows = $this->expenses->allForGroup($groupId);
         $expenseIds = array_map(static fn (array $e): int => (int) $e['id'], $expenseRows);
         $splitsByExpense = $this->splits->forExpenses($expenseIds);
-        $settlementRows = $this->settlements->allForGroup($groupId);
         $depositRows = $this->deposits->allForGroup($groupId);
         $individualRows = $this->individualExpenses->listForGroup(
             $groupId,
@@ -135,25 +130,6 @@ final class ExportService
                     (string) $ind['member_name'],
                     'Individual Member',
                     !empty($ind['period_key']) ? (string) $ind['period_key'] : 'Recorded',
-                ],
-            ];
-        }
-
-        foreach ($settlementRows as $settlement) {
-            $statusLabel = $settlement['status'] === Settlement::STATUS_CONFIRMED ? 'Confirmed' : 'Pending';
-            $settlementAmount = Money::toDecimal(Money::fromDecimalString((string) $settlement['amount']));
-            $entries[] = [
-                'sort_date' => (string) $settlement['settlement_date'],
-                'sort_type' => 3,
-                'row'       => [
-                    'Settlement',
-                    (string) $settlement['settlement_date'],
-                    'Settlement payment',
-                    $settlementAmount,
-                    $currency,
-                    (string) $settlement['paid_by_name'],
-                    (string) $settlement['paid_to_name'],
-                    $statusLabel,
                 ],
             ];
         }

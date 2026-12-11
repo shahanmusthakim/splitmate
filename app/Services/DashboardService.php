@@ -10,7 +10,6 @@ use App\Models\Group;
 use App\Models\GroupDeposit;
 use App\Models\GroupMember;
 use App\Models\IndividualExpense;
-use App\Models\Settlement;
 use DateTimeImmutable;
 use PDO;
 
@@ -88,7 +87,6 @@ final class DashboardService
                 'monthly_chart'              => array_values($monthlySeries),
                 'group_chart'                => [],
                 'recent_expenses'            => [],
-                'recent_settlements'         => [],
                 'recent_individual_expenses' => [],
             ];
         }
@@ -204,18 +202,7 @@ final class DashboardService
             }
         }
 
-        // 3. Process confirmed settlements
-        foreach ($this->fetchConfirmedGroupSettlements($groupIds) as $settlement) {
-            $gid = (int) $settlement['group_id'];
-            $paidBy = (int) $settlement['paid_by'];
-            $paidTo = (int) $settlement['paid_to'];
-            $cents = Money::fromDecimalString((string) $settlement['amount']);
-
-            $pairwiseByGroup[$gid][$paidBy][$paidTo] =
-                ($pairwiseByGroup[$gid][$paidBy][$paidTo] ?? 0) - $cents;
-        }
-
-        // 4. Collapse pairwise balances per group matching BalanceService rules
+        // 3. Collapse pairwise balances per group matching BalanceService rules
         $youOweCents = 0;
         $owedToYouCents = 0;
         $balanceItems = [];
@@ -343,7 +330,6 @@ final class DashboardService
             'monthly_chart'              => $monthlyChart,
             'group_chart'                => $groupChart,
             'recent_expenses'            => $this->fetchRecentExpenses($groupIds, $userId, 5),
-            'recent_settlements'         => $this->fetchRecentSettlements($groupIds, $userId, 5),
             'recent_individual_expenses' => $recentIndividual,
         ];
     }
@@ -603,26 +589,6 @@ final class DashboardService
      * @param array<int, int> $groupIds
      * @return array<int, array<string, mixed>>
      */
-    private function fetchConfirmedGroupSettlements(array $groupIds): array
-    {
-        $placeholders = implode(',', array_fill(0, count($groupIds), '?'));
-        $params = $groupIds;
-        $params[] = Settlement::STATUS_CONFIRMED;
-
-        $stmt = $this->db()->prepare(
-            "SELECT group_id, paid_by, paid_to, amount
-             FROM settlements
-             WHERE group_id IN ({$placeholders}) AND status = ?"
-        );
-        $stmt->execute($params);
-
-        return $stmt->fetchAll();
-    }
-
-    /**
-     * @param array<int, int> $groupIds
-     * @return array<int, array<string, mixed>>
-     */
     private function fetchUserIndividualExpenses(array $groupIds, int $userId): array
     {
         $placeholders = implode(',', array_fill(0, count($groupIds), '?'));
@@ -721,60 +687,6 @@ final class DashboardService
                 'amount_formatted'     => Money::format($amtCents, $currency),
                 'user_share_cents'     => $shareCents,
                 'user_share_formatted' => $shareCents !== null ? Money::format($shareCents, $currency) : null,
-            ];
-        }
-
-        return $rows;
-    }
-
-    /**
-     * @param array<int, int> $groupIds
-     * @return array<int, array<string, mixed>>
-     */
-    private function fetchRecentSettlements(array $groupIds, int $userId, int $limit): array
-    {
-        $placeholders = implode(',', array_fill(0, count($groupIds), '?'));
-        $stmt = $this->db()->prepare(
-            "SELECT s.id, s.group_id, s.paid_by, s.paid_to, s.amount, s.settlement_date, s.status,
-                    g.name AS group_name, g.currency_code,
-                    sender.full_name AS paid_by_name,
-                    receiver.full_name AS paid_to_name
-             FROM settlements s
-             INNER JOIN `groups` g ON g.id = s.group_id
-             INNER JOIN users sender ON sender.id = s.paid_by
-             INNER JOIN users receiver ON receiver.id = s.paid_to
-             WHERE s.group_id IN ({$placeholders})
-             ORDER BY s.settlement_date DESC, s.id DESC
-             LIMIT ?"
-        );
-
-        $bindIdx = 1;
-        foreach ($groupIds as $gid) {
-            $stmt->bindValue($bindIdx++, $gid, PDO::PARAM_INT);
-        }
-        $stmt->bindValue($bindIdx, $limit, PDO::PARAM_INT);
-        $stmt->execute();
-
-        $rows = [];
-        foreach ($stmt->fetchAll() as $row) {
-            $cents = Money::fromDecimalString((string) $row['amount']);
-            $currency = (string) $row['currency_code'];
-
-            $rows[] = [
-                'id'               => (int) $row['id'],
-                'group_id'         => (int) $row['group_id'],
-                'group_name'       => (string) $row['group_name'],
-                'paid_by'          => (int) $row['paid_by'],
-                'paid_to'          => (int) $row['paid_to'],
-                'paid_by_me'       => (int) $row['paid_by'] === $userId,
-                'paid_to_me'       => (int) $row['paid_to'] === $userId,
-                'paid_by_name'     => (string) $row['paid_by_name'],
-                'paid_to_name'     => (string) $row['paid_to_name'],
-                'settlement_date'  => (string) $row['settlement_date'],
-                'date_formatted'   => date('M j, Y', strtotime((string) $row['settlement_date']) ?: 0),
-                'status'           => (string) $row['status'],
-                'amount_cents'     => $cents,
-                'amount_formatted' => Money::format($cents, $currency),
             ];
         }
 

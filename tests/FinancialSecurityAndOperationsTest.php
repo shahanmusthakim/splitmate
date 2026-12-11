@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Automated tests for Major Upgrade Phase 4:
  *  - Strict Admin-only financial backend enforcement (Deposits, Group Expenses,
- *    Individual Expenses, Settlements) blocking regular members with HTTP 403
+ *    Individual Expenses) blocking regular members with HTTP 403
  *  - Closed Group & Closed Period write blocking (HTTP 409)
  *  - Deposit edit & soft-reversal with pool solvency checks, audit logs & alerts
  *  - Group expense category, edit & soft-reversal with BalanceService sync
@@ -31,7 +31,6 @@ use App\Models\GroupDeposit;
 use App\Models\GroupMember;
 use App\Models\IndividualExpense;
 use App\Models\Notification;
-use App\Models\Settlement;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\BalanceService;
@@ -41,7 +40,6 @@ use App\Services\FinancialPeriodService;
 use App\Services\GroupService;
 use App\Services\IndividualExpenseService;
 use App\Services\NotificationService;
-use App\Services\SettlementService;
 use App\Services\SplitService;
 
 final class FinancialSecurityAndOperationsTestRunner
@@ -94,7 +92,6 @@ final class FinancialSecurityAndOperationsTestRunner
         $pdo->exec('CREATE TABLE financial_periods (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, period_key CHAR(7) NOT NULL, label VARCHAR(100) NOT NULL, start_date DATE NOT NULL, end_date DATE NOT NULL, status TEXT NOT NULL DEFAULT "open", published_at DATETIME NULL, published_by INTEGER NULL, closed_at DATETIME NULL, closed_by INTEGER NULL, created_by INTEGER NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE (group_id, period_key), FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
         $pdo->exec('CREATE TABLE expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, paid_by INTEGER NULL, financial_period_id INTEGER NULL, category VARCHAR(50) NOT NULL DEFAULT "other", description VARCHAR(255) NOT NULL, amount DECIMAL(10,2) NOT NULL CHECK (amount > 0), expense_date DATE NOT NULL, status TEXT NOT NULL DEFAULT "active", created_by INTEGER NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_by INTEGER NULL, updated_at DATETIME NULL, reversed_by INTEGER NULL, reversed_at DATETIME NULL, reversal_reason VARCHAR(255) NULL, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE, FOREIGN KEY (financial_period_id) REFERENCES financial_periods(id) ON DELETE SET NULL)');
         $pdo->exec('CREATE TABLE expense_splits (id INTEGER PRIMARY KEY AUTOINCREMENT, expense_id INTEGER NOT NULL, user_id INTEGER NOT NULL, amount DECIMAL(10,2) NOT NULL CHECK (amount > 0), UNIQUE (expense_id, user_id), FOREIGN KEY (expense_id) REFERENCES expenses(id) ON DELETE CASCADE)');
-        $pdo->exec('CREATE TABLE settlements (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, paid_by INTEGER NOT NULL, paid_to INTEGER NOT NULL, amount DECIMAL(10,2) NOT NULL CHECK (amount > 0), settlement_date DATE NOT NULL, created_by INTEGER NOT NULL, status TEXT NOT NULL DEFAULT "confirmed", created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, CHECK (paid_by != paid_to), FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
         $pdo->exec('CREATE TABLE group_deposits (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, financial_period_id INTEGER NULL, amount DECIMAL(10,2) NOT NULL CHECK (amount > 0), payment_method VARCHAR(50) NULL, note VARCHAR(255) NULL, deposit_date DATE NOT NULL, status TEXT NOT NULL DEFAULT "active", created_by INTEGER NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_by INTEGER NULL, updated_at DATETIME NULL, reversed_by INTEGER NULL, reversed_at DATETIME NULL, reversal_reason VARCHAR(255) NULL, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE, FOREIGN KEY (financial_period_id) REFERENCES financial_periods(id) ON DELETE SET NULL)');
         $pdo->exec('CREATE TABLE individual_expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, financial_period_id INTEGER NULL, expense_type TEXT NOT NULL DEFAULT "extra_bill", description VARCHAR(255) NOT NULL, amount DECIMAL(10,2) NOT NULL CHECK (amount > 0), expense_date DATE NOT NULL, status TEXT NOT NULL DEFAULT "active", created_by INTEGER NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_by INTEGER NULL, updated_at DATETIME NULL, reversed_by INTEGER NULL, reversed_at DATETIME NULL, reversal_reason VARCHAR(255) NULL, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE, FOREIGN KEY (user_id) REFERENCES users(id), FOREIGN KEY (financial_period_id) REFERENCES financial_periods(id) ON DELETE SET NULL)');
         $pdo->exec('CREATE TABLE audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, actor_user_id INTEGER NOT NULL, entity_type VARCHAR(40) NOT NULL, entity_id INTEGER NOT NULL, action VARCHAR(40) NOT NULL, target_user_id INTEGER NULL, before_state TEXT NULL, after_state TEXT NULL, reason VARCHAR(255) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
@@ -151,14 +148,13 @@ final class FinancialSecurityAndOperationsTestRunner
         $es = new ExpenseService(new Expense($pdo), new ExpenseSplit($pdo), $members, $gs, new SplitService(), new GroupDeposit($pdo), $groups, $fps, $audit, $notif);
         $ies = new IndividualExpenseService(new IndividualExpense($pdo), $groups, $members, $gs, $fps, $audit, $notif);
         $bs = new BalanceService($pdo, $gs, $members);
-        $ss = new SettlementService(new Settlement($pdo), $groups, $members, $gs, $bs, $audit);
 
-        return [$alice, $bob, $carol, $gid, $gs, $fps, $ds, $es, $ies, $ss, $bs, $audit, $notif];
+        return [$alice, $bob, $carol, $gid, $gs, $fps, $ds, $es, $ies, $bs, $audit, $notif];
     }
 
     private function testMemberBlockedFromAllFinancialWriteEndpoints(PDO $pdo): void
     {
-        [$alice, $bob, , $gid, , , $ds, $es, $ies, $ss] = $this->seedServices($pdo);
+        [$alice, $bob, , $gid, , , $ds, $es, $ies] = $this->seedServices($pdo);
 
         $depId = (int) $ds->create($gid, $alice, ['user_id' => (string) $bob, 'amount' => '100.00', 'deposit_date' => '2026-01-05'])['deposit_id'];
         $expId = (int) $es->create($gid, $alice, ['description' => 'Food', 'category' => 'food', 'amount' => '50.00', 'expense_date' => '2026-01-10', 'paid_by' => '', 'participants' => [(string) $alice, (string) $bob]])['expense_id'];
@@ -175,20 +171,17 @@ final class FinancialSecurityAndOperationsTestRunner
         $this->assertThrowsStatus(403, fn () => $ies->create($gid, $bob, ['user_id' => (string) $alice, 'expense_type' => 'fine', 'description' => 'Uno reverse', 'amount' => '5.00', 'expense_date' => '2026-01-16']), 'Member blocked: create individual expense');
         $this->assertThrowsStatus(403, fn () => $ies->update($gid, $indId, $bob, ['user_id' => (string) $bob, 'expense_type' => 'fine', 'description' => 'Cleared', 'amount' => '1.00', 'expense_date' => '2026-01-10']), 'Member blocked: edit individual expense');
         $this->assertThrowsStatus(403, fn () => $ies->reverse($gid, $indId, $bob), 'Member blocked: reverse individual expense');
-
-        $this->assertThrowsStatus(403, fn () => $ss->record($gid, $bob, ['paid_to' => (string) $alice, 'amount' => '5.00', 'settlement_date' => '2026-01-16']), 'Member blocked: perform settlement');
     }
 
     private function testClosedGroupAndClosedPeriodBlockFinancialMutations(PDO $pdo): void
     {
-        [$alice, $bob, , $gid, $gs, $fps, $ds, $es, $ies, $ss] = $this->seedServices($pdo);
+        [$alice, $bob, , $gid, $gs, $fps, $ds, $es, $ies] = $this->seedServices($pdo);
 
         // Close group -> all financial writes return 409
         $gs->closeGroup($gid, $alice, 'End of term');
         $this->assertSame(409, $ds->create($gid, $alice, ['user_id' => (string) $bob, 'amount' => '50.00', 'deposit_date' => '2026-01-05'])['status'], 'Closed group blocks deposit');
         $this->assertSame(409, $es->create($gid, $alice, ['description' => 'Tea', 'amount' => '10.00', 'expense_date' => '2026-01-05', 'paid_by' => (string) $alice, 'participants' => [(string) $alice]])['status'], 'Closed group blocks expense');
         $this->assertSame(409, $ies->create($gid, $alice, ['user_id' => (string) $bob, 'expense_type' => 'fine', 'description' => 'Fine', 'amount' => '5.00', 'expense_date' => '2026-01-05'])['status'], 'Closed group blocks individual expense');
-        $this->assertSame(409, $ss->record($gid, $alice, ['paid_by' => (string) $bob, 'paid_to' => (string) $alice, 'amount' => '5.00', 'settlement_date' => '2026-01-05'])['status'], 'Closed group blocks settlement');
 
         // Reopen group, close January 2026 period -> January writes throw 409 while February succeeds
         $gs->reopenGroup($gid, $alice);
@@ -202,7 +195,7 @@ final class FinancialSecurityAndOperationsTestRunner
 
     private function testDepositEditAndSoftReversalWithPoolProtectionAuditAndNotification(PDO $pdo): void
     {
-        [$alice, $bob, , $gid, , , $ds, $es, , , , $audit, $notif] = $this->seedServices($pdo);
+        [$alice, $bob, , $gid, , , $ds, $es, , , $audit, $notif] = $this->seedServices($pdo);
 
         $dep1 = (int) $ds->create($gid, $alice, [
             'user_id' => (string) $bob, 'amount' => '100.00', 'deposit_date' => '2026-01-02', 'payment_method' => 'bKash', 'note' => 'Jan deposit',
@@ -243,7 +236,7 @@ final class FinancialSecurityAndOperationsTestRunner
 
     private function testGroupExpenseCategoryUpdateAndSoftReversalPreserveAuditAndBalance(PDO $pdo): void
     {
-        [$alice, $bob, , $gid, , , , $es, , , $bs, $audit, $notif] = $this->seedServices($pdo);
+        [$alice, $bob, , $gid, , , , $es, , $bs, $audit, $notif] = $this->seedServices($pdo);
 
         $expId = (int) $es->create($gid, $alice, [
             'description'  => 'Electricity Bill',
@@ -254,7 +247,7 @@ final class FinancialSecurityAndOperationsTestRunner
             'participants' => [(string) $alice, (string) $bob],
         ])['expense_id'];
 
-        $this->assertSame(4000, $bs->pairwiseOwedCents($gid, $bob, $alice), 'Bob owes Alice $40');
+        $this->assertSame(4000, $bs->groupSummary($gid, $bob)['user_owes'][0]['amount_cents'], 'Bob owes Alice $40');
 
         $es->update($gid, $expId, $alice, [
             'description'  => 'Gas & Electricity',
@@ -264,11 +257,11 @@ final class FinancialSecurityAndOperationsTestRunner
             'paid_by'      => (string) $alice,
             'participants' => [(string) $alice, (string) $bob],
         ]);
-        $this->assertSame(3000, $bs->pairwiseOwedCents($gid, $bob, $alice), 'Updated amount updates balance to $30');
+        $this->assertSame(3000, $bs->groupSummary($gid, $bob)['user_owes'][0]['amount_cents'], 'Updated amount updates balance to $30');
 
         $rev = $es->reverse($gid, $expId, $alice, 'Meter misread');
         $this->assertTrue($rev['success'], 'Admin reverses group expense');
-        $this->assertSame(0, $bs->pairwiseOwedCents($gid, $bob, $alice), 'Reversed expense zeroed in BalanceService');
+        $this->assertSame([], $bs->groupSummary($gid, $bob)['user_owes'], 'Reversed expense zeroed in BalanceService');
 
         $expRow = (new Expense($pdo))->findById($expId);
         $this->assertSame('reversed', $expRow['status'], 'Expense record preserved with reversed status');
@@ -278,7 +271,7 @@ final class FinancialSecurityAndOperationsTestRunner
 
     private function testIndividualExpenseIsolationPrivacyEditReversalAndNotifications(PDO $pdo): void
     {
-        [$alice, $bob, $carol, $gid, , , $ds, , $ies, , $bs, , $notif] = $this->seedServices($pdo);
+        [$alice, $bob, $carol, $gid, , , $ds, , $ies, $bs, , $notif] = $this->seedServices($pdo);
 
         $ds->create($gid, $alice, ['user_id' => (string) $bob, 'amount' => '100.00', 'deposit_date' => '2026-01-05']);
 

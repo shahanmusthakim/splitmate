@@ -20,13 +20,11 @@ use App\Models\Expense;
 use App\Models\ExpenseSplit;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\Settlement;
 use App\Models\User;
 use App\Services\BalanceService;
 use App\Services\DashboardService;
 use App\Services\ExpenseService;
 use App\Services\GroupService;
-use App\Services\SettlementService;
 use App\Services\SplitService;
 
 if (!isset($_SESSION)) {
@@ -46,7 +44,7 @@ final class DashboardTestRunner
             'testGroupIsolationAndNoPrivateDataLeakage',
             'testLeavingGroupRemovesItFromDashboardStats',
             'testMonthlyAndGroupChartsAcrossMultipleMonths',
-            'testPendingSettlementsDoNotReduceDashboardDebtsAndRecentLimitIsFive',
+            'testRecentExpensesLimitIsFiveAndNoSettlementsExposed',
         ];
 
         foreach ($tests as $test) {
@@ -196,24 +194,6 @@ final class DashboardTestRunner
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT
             )'
         );
-        $pdo->exec(
-            'CREATE TABLE settlements (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                group_id INTEGER NOT NULL,
-                paid_by INTEGER NOT NULL,
-                paid_to INTEGER NOT NULL,
-                amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
-                settlement_date DATE NOT NULL,
-                created_by INTEGER NOT NULL,
-                status TEXT NOT NULL DEFAULT "confirmed",
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                CHECK (paid_by != paid_to),
-                FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE,
-                FOREIGN KEY (paid_by) REFERENCES users(id) ON DELETE RESTRICT,
-                FOREIGN KEY (paid_to) REFERENCES users(id) ON DELETE RESTRICT,
-                FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
-            )'
-        );
         $pdo->exec('CREATE TABLE individual_expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, financial_period_id INTEGER NULL, expense_type TEXT NOT NULL DEFAULT "extra_bill", description VARCHAR(255) NOT NULL, amount DECIMAL(10,2) NOT NULL CHECK (amount > 0), expense_date DATE NOT NULL, status TEXT NOT NULL DEFAULT "active", created_by INTEGER NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_by INTEGER NULL, updated_at DATETIME NULL, reversed_by INTEGER NULL, reversed_at DATETIME NULL, reversal_reason VARCHAR(255) NULL, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE, FOREIGN KEY (user_id) REFERENCES users(id), FOREIGN KEY (financial_period_id) REFERENCES financial_periods(id) ON DELETE SET NULL)');
         $pdo->exec('CREATE TABLE membership_history (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, role TEXT NOT NULL DEFAULT "member", effective_from DATE NOT NULL, effective_to DATE NULL, added_by INTEGER NULL, removed_by INTEGER NULL, note VARCHAR(255) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
         $pdo->exec('CREATE TABLE audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, actor_user_id INTEGER NOT NULL, entity_type VARCHAR(40) NOT NULL, entity_id INTEGER NOT NULL, action VARCHAR(40) NOT NULL, target_user_id INTEGER NULL, before_state TEXT NULL, after_state TEXT NULL, reason VARCHAR(255) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
@@ -241,16 +221,9 @@ final class DashboardTestRunner
             new SplitService()
         );
         $balanceService = new BalanceService($pdo, $groupService, $members);
-        $settlementService = new SettlementService(
-            new Settlement($pdo),
-            $groups,
-            $members,
-            $groupService,
-            $balanceService
-        );
         $dashboardService = new DashboardService($pdo, $groups);
 
-        return [$groupService, $expenseService, $balanceService, $settlementService, $dashboardService];
+        return [$groupService, $expenseService, $balanceService, $dashboardService];
     }
 
     /** Seed the exact multi-group data from database/seed.sql. */
@@ -305,10 +278,6 @@ final class DashboardTestRunner
             'expense_date' => '2026-11-24', 'paid_by' => (string) $diana, 'participants' => $g2Order,
         ]);
 
-        // Settlements (recorded by group admin)
-        $ss->record($g1, $alice, ['paid_by' => (string) $charlie, 'paid_to' => (string) $alice, 'amount' => '20.00', 'settlement_date' => '2026-11-28']);
-        $ss->record($g2, $bob, ['paid_by' => (string) $diana, 'paid_to' => (string) $alice, 'amount' => '50.00', 'settlement_date' => '2026-11-28']);
-
         return compact('g1', 'g2', 'alice', 'bob', 'charlie', 'diana');
     }
 
@@ -331,7 +300,7 @@ final class DashboardTestRunner
     private function testEmptyDashboardForNewUser(PDO $pdo): void
     {
         $userId = $this->createUser($pdo, 'New User', 'new@example.com');
-        [, , , , $ds] = $this->makeServices($pdo);
+        [, , , $ds] = $this->makeServices($pdo);
 
         $summary = $ds->summary($userId, 6, new DateTimeImmutable('2026-11-30'));
         $this->assertSame(0, $summary['stats']['total_groups'], 'Zero groups');
@@ -340,13 +309,13 @@ final class DashboardTestRunner
         $this->assertSame(0, $summary['stats']['owed_to_you_cents'], 'Zero owed to user');
         $this->assertSame(6, count($summary['monthly_chart']), '6 month buckets generated even when empty');
         $this->assertSame([], $summary['recent_expenses'], 'No recent expenses');
-        $this->assertSame([], $summary['recent_settlements'], 'No recent settlements');
+        $this->assertTrue(!array_key_exists('recent_settlements', $summary), 'Settlements key removed from summary');
     }
 
     private function testBobDashboardMatchesSeedSqlAndBalanceServiceExactly(PDO $pdo): void
     {
         $s = $this->seedTwoGroups($pdo);
-        [, , $bs, , $ds] = $this->makeServices($pdo);
+        [, , $bs, $ds] = $this->makeServices($pdo);
 
         $dash = $ds->summary($s['bob'], 6, new DateTimeImmutable('2026-11-30'));
 
@@ -382,7 +351,7 @@ final class DashboardTestRunner
     {
         $s = $this->seedTwoGroups($pdo);
         $outsider = $this->createUser($pdo, 'Eve Secret', 'eve_private@example.com');
-        [$gs, $es, , , $ds] = $this->makeServices($pdo);
+        [$gs, $es, , $ds] = $this->makeServices($pdo);
 
         // Eve only creates her own small group, never joins g1 or g2
         $gEve = (int) $gs->create($outsider, ['name' => 'Eve Solo', 'currency_code' => 'USD', 'start_date' => '2026-11-01'])['group_id'];
@@ -395,7 +364,7 @@ final class DashboardTestRunner
         $this->assertSame(1, $eveDash['stats']['total_groups'], 'Eve sees only 1 group');
         $this->assertSame(500, $eveDash['stats']['total_paid_cents'], 'Eve sees only her $5.00');
         $this->assertSame(1, count($eveDash['recent_expenses']), 'Eve sees only her expense');
-        $this->assertSame([], $eveDash['recent_settlements'], 'Eve cannot see settlements from g1/g2');
+        $this->assertSame([], $eveDash['balances'], 'Eve has no cross-group balances from g1/g2');
 
         // Ensure no emails or password hashes leak anywhere in Bob's dashboard payload
         $bobJson = json_encode($ds->summary($s['bob'], 6, new DateTimeImmutable('2026-11-30')));
@@ -406,7 +375,7 @@ final class DashboardTestRunner
     private function testLeavingGroupRemovesItFromDashboardStats(PDO $pdo): void
     {
         $s = $this->seedTwoGroups($pdo);
-        [$gs, , , , $ds] = $this->makeServices($pdo);
+        [$gs, , , $ds] = $this->makeServices($pdo);
 
         // Charlie leaves Apartment 4B
         $gs->leave($s['g1'], $s['charlie']);
@@ -421,7 +390,7 @@ final class DashboardTestRunner
     {
         $alice = $this->createUser($pdo, 'Alice', 'alice@example.com');
         $bob = $this->createUser($pdo, 'Bob', 'bob@example.com');
-        [$gs, $es, , , $ds] = $this->makeServices($pdo);
+        [$gs, $es, , $ds] = $this->makeServices($pdo);
 
         $gid = (int) $gs->create($alice, ['name' => 'House', 'currency_code' => 'USD', 'start_date' => '2026-09-01'])['group_id'];
         $gs->addMember($gid, $alice, 'bob@example.com', '2026-09-01');
@@ -454,26 +423,15 @@ final class DashboardTestRunner
         $this->assertSame(12, count($dash12['monthly_chart']), '12 months returned when requested');
     }
 
-    private function testPendingSettlementsDoNotReduceDashboardDebtsAndRecentLimitIsFive(PDO $pdo): void
+    private function testRecentExpensesLimitIsFiveAndNoSettlementsExposed(PDO $pdo): void
     {
         $s = $this->seedTwoGroups($pdo);
-        [, , , , $ds] = $this->makeServices($pdo);
-
-        // Insert a pending settlement: Bob -> Alice $6.03 (must NOT reduce Bob's $75.54 debt)
-        (new Settlement($pdo))->create(
-            $s['g1'],
-            $s['bob'],
-            $s['alice'],
-            '6.03',
-            '2026-11-29',
-            $s['bob'],
-            Settlement::STATUS_PENDING
-        );
+        [, , , $ds] = $this->makeServices($pdo);
 
         $dash = $ds->summary($s['bob'], 6, new DateTimeImmutable('2026-11-30'));
-        $this->assertSame(7554, $dash['stats']['you_owe_cents'], 'Pending settlement does not reduce you_owe');
+        $this->assertSame(7554, $dash['stats']['you_owe_cents'], 'Bob you_owe matches BalanceService');
         $this->assertSame(5, count($dash['recent_expenses']), 'Recent expenses capped at 5 (of 7 total)');
-        $this->assertSame(3, count($dash['recent_settlements']), 'Recent settlements includes all 3 in active groups');
+        $this->assertTrue(!array_key_exists('recent_settlements', $dash), 'No recent_settlements key exposed');
     }
 }
 

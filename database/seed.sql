@@ -126,18 +126,6 @@ INSERT INTO `expense_splits` (`expense_id`, `user_id`, `amount`) VALUES
 -- Verification: 26.17 + 26.17 + 26.16 = 78.50 ✓
 
 -- ============================================================
--- SETTLEMENTS
--- ============================================================
-
--- Settlement 1: Charlie pays Alice $20.00 in Apartment 4B (partial)
-INSERT INTO `settlements` (`group_id`, `paid_by`, `paid_to`, `amount`, `settlement_date`, `created_by`, `status`) VALUES
-(1, 3, 1, 20.00, '2026-11-28', 3, 'confirmed');
-
--- Settlement 2: Diana pays Alice $50.00 in Weekend Trip (partial)
-INSERT INTO `settlements` (`group_id`, `paid_by`, `paid_to`, `amount`, `settlement_date`, `created_by`, `status`) VALUES
-(2, 4, 1, 50.00, '2026-11-28', 4, 'confirmed');
-
--- ============================================================
 -- BALANCE VERIFICATION — Apartment 4B
 -- ============================================================
 --
@@ -159,8 +147,7 @@ INSERT INTO `settlements` (`group_id`, `paid_by`, `paid_to`, `amount`, `settleme
 -- Net Alice <-> Charlie:
 --   Charlie owes Alice:  $22.50 + $15.33 = $37.83
 --   Alice owes Charlie:  $10.92
---   Settlement:          Charlie paid Alice $20.00
---   Net: Charlie owes Alice $6.91
+--   Net: Charlie owes Alice $26.91
 --
 -- Net Bob <-> Charlie:
 --   Charlie owes Bob:  $31.80
@@ -188,8 +175,7 @@ INSERT INTO `settlements` (`group_id`, `paid_by`, `paid_to`, `amount`, `settleme
 -- Net Alice <-> Diana:
 --   Diana owes Alice (Hotel):   $80.00
 --   Alice owes Diana (Dinner):  $26.17
---   Settlement:                 Diana paid Alice $50.00
---   Net: Diana owes Alice $3.83
+--   Net: Diana owes Alice $53.83
 --
 -- Net Bob <-> Diana:
 --   Diana owes Bob (Gas):     $18.33

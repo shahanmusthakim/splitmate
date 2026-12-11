@@ -19,8 +19,8 @@ $isLoggedIn = Auth::check();
             </h1>
 
             <p class="max-w-xl text-base text-slate-600 leading-relaxed">
-                <?= Html::e($appName) ?> helps roommates, students, and small teams track shared bills,
-                split costs equally down to the cent, and settle balances clearly.
+                <?= Html::e($appName) ?> helps hostels, roommates, students, and small teams track member deposits,
+                split shared expenses equally down to the cent, and inspect group balances clearly.
             </p>
 
             <div class="flex flex-wrap items-center gap-3">

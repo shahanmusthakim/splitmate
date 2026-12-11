@@ -168,19 +168,6 @@ final class GroupTestRunner
             )'
         );
 
-        $pdo->exec(
-            'CREATE TABLE settlements (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                group_id INTEGER NOT NULL,
-                paid_by INTEGER NOT NULL,
-                paid_to INTEGER NOT NULL,
-                amount DECIMAL(10,2) NOT NULL,
-                settlement_date DATE NOT NULL,
-                created_by INTEGER NOT NULL,
-                FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE
-            )'
-        );
-
         $pdo->exec('CREATE TABLE membership_history (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, user_id INTEGER NOT NULL, role TEXT NOT NULL DEFAULT "member", effective_from DATE NOT NULL, effective_to DATE NULL, added_by INTEGER NULL, removed_by INTEGER NULL, note VARCHAR(255) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
         $pdo->exec('CREATE TABLE audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL, actor_user_id INTEGER NOT NULL, entity_type VARCHAR(40) NOT NULL, entity_id INTEGER NOT NULL, action VARCHAR(40) NOT NULL, target_user_id INTEGER NULL, before_state TEXT NULL, after_state TEXT NULL, reason VARCHAR(255) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
         $pdo->exec('CREATE TABLE notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, group_id INTEGER NOT NULL, notification_type VARCHAR(50) NOT NULL, title VARCHAR(140) NOT NULL, message VARCHAR(500) NOT NULL, related_entity_type VARCHAR(40) NULL, related_entity_id INTEGER NULL, is_read INTEGER NOT NULL DEFAULT 0, read_at DATETIME NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY (group_id) REFERENCES `groups`(id) ON DELETE CASCADE)');
@@ -411,11 +398,9 @@ final class GroupTestRunner
         $groupId = (int) $service->create($aliceId, ['name' => 'Apartment 4B', 'currency_code' => 'USD'])['group_id'];
         $service->addMember($groupId, $aliceId, 'bob@example.com');
 
-        // Insert historical expense and settlement referencing Bob.
+        // Insert historical expense and deposit referencing Bob.
         $pdo->prepare('INSERT INTO expenses (group_id, paid_by, description, amount, expense_date, created_by) VALUES (?, ?, ?, ?, ?, ?)')
             ->execute([$groupId, $bobId, 'Groceries', 50.00, '2026-11-29', $bobId]);
-        $pdo->prepare('INSERT INTO settlements (group_id, paid_by, paid_to, amount, settlement_date, created_by) VALUES (?, ?, ?, ?, ?, ?)')
-            ->execute([$groupId, $aliceId, $bobId, 25.00, '2026-11-29', $aliceId]);
 
         $leave = $service->leave($groupId, $bobId);
         $this->assertTrue($leave['success'], 'Regular member can leave group');
@@ -429,9 +414,7 @@ final class GroupTestRunner
 
         // Historical financial rows remain intact.
         $expenseCount = (int) $pdo->query("SELECT COUNT(*) FROM expenses WHERE group_id = {$groupId}")->fetchColumn();
-        $settlementCount = (int) $pdo->query("SELECT COUNT(*) FROM settlements WHERE group_id = {$groupId}")->fetchColumn();
         $this->assertSame(1, $expenseCount, 'Expense history preserved when member leaves');
-        $this->assertSame(1, $settlementCount, 'Settlement history preserved when member leaves');
 
         // Re-adding Bob reactivates the existing row without duplicate key error.
         $readd = $service->addMember($groupId, $aliceId, 'bob@example.com');

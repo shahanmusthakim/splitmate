@@ -470,7 +470,7 @@ final class GroupService
                 $targetUserId
             );
 
-            return self::ok('Member removed. Their past expenses and settlements are kept.');
+            return self::ok('Member removed. Their past expenses and deposits stay in group history.');
         });
     }
 

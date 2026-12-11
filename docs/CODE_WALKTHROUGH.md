@@ -16,12 +16,12 @@ This walkthrough explains core architectural components of the upgraded **SplitM
 
 ---
 
-### 1.2 Concurrency-Safe Debt Settlement — `app/Services/SettlementService.php`
-**File:** [app/Services/SettlementService.php](file:///c:/xampp/htdocs/SplitMate/app/Services/SettlementService.php) (`record()`)
+### 1.2 Integer-Cent Balance & Fund Pool Accounting — `app/Services/BalanceService.php`
+**File:** [app/Services/BalanceService.php](file:///c:/xampp/htdocs/SplitMate/app/Services/BalanceService.php) (`groupSummary()`)
 
-1. **Admin Enforcement & Closed Guard:** Requires `$this->groupService->requireAdmin($groupId, $actorId)` (`403` for members) and rejects writes if the group is `closed` (`409`).
-2. **Duplicate Submission Token:** Pre-checks `Session::hasSubmissionToken('settlement', $submissionToken)` (`409` on double submission) and consumes the token only after commit.
-3. **Atomic Lock & Balance Check:** Inside `Database::transaction()`, calls `$this->groups->lockRow($groupId)` (`FOR UPDATE` on MySQL), recomputes `$this->balances->pairwiseOwedCents($groupId, $paidBy, $paidTo, true)`, rejects overpayments (`422`), inserts the confirmed settlement, and writes an `AuditLog` entry.
+1. **Derived Pool Balance Formula:** Computes `current_group_balance_cents = $totalDepositsCents - $totalGroupExpensesCents` and available pool funds `group_balance_cents = $totalDepositsCents - $totalPoolExpensesCents` strictly from active `group_deposits` and active `expenses` (`paid_by IS NULL` for pool disbursements vs optional member-paid expenses).
+2. **Member Net Conservation Guard:** Calculates each participant's net ledger position (`net_cents = deposits_cents + paid_cents - share_cents`) across active and historical financial members and throws a `LogicException` if `array_sum` deviates from `group_balance_cents`.
+3. **Individual Charge Separation:** Leaves single-member fines, penalties, and extra bills (`individual_expenses`) outside shared group balance deductions so shared group funds cannot be silently eroded by individual charges.
 
 ---
 
@@ -44,7 +44,7 @@ This walkthrough explains core architectural components of the upgraded **SplitM
 
 ## 2. Architecture Decisions
 
-1. **Integer-Cent Arithmetic & Derived Balances:** `App\Helpers\Money` parses strings to integer cents (`10.50` -> `1050`) and `BalanceService` derives balances from active `group_deposits`, active `expenses`/`expense_splits`, and `confirmed` `settlements` rather than storing mutable balance counters that can drift.
+1. **Integer-Cent Arithmetic & Derived Balances:** `App\Helpers\Money` parses strings to integer cents (`10.50` -> `1050`) and `BalanceService` derives balances strictly from active `group_deposits`, active `expenses`, and `expense_splits` (`Current Group Balance = Total Deposits - Total Group Expenses`) rather than storing mutable balance counters that can drift.
 2. **Non-Destructive Soft Reversals + Immutable Audit Logs:** Financial entities (`group_deposits`, `expenses`, `individual_expenses`) transition to `status = 'reversed'` with `reversed_by`, `reversed_at`, `reversal_reason`, and before/after JSON snapshots in `audit_logs`, preserving financial traceability while removing reversed entries from live totals, charts, and CSV exports.
 3. **Single-Transaction Notifications & Driver-Conditional Locks:** Financial services invoke `NotificationService` inside the same `Database::transaction()` block so alerts never persist for rolled-back writes (and rolled-back tests verified in `NotificationAndAuditTest`), while `FOR UPDATE` locking activates selectively when running under `pdo_mysql`.
 

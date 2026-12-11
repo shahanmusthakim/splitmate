@@ -20,7 +20,6 @@ use App\Services\ExpenseService;
 use App\Services\FinancialPeriodService;
 use App\Services\GroupService;
 use App\Services\IndividualExpenseService;
-use App\Services\SettlementService;
 
 /**
  * Group pages and membership actions.
@@ -30,12 +29,11 @@ use App\Services\SettlementService;
  */
 final class GroupController extends BaseController
 {
-    private const SCRIPTS = ['js/groups.js', 'js/expenses.js', 'js/settlements.js'];
+    private const SCRIPTS = ['js/groups.js', 'js/expenses.js'];
 
     private GroupService $groups;
     private ExpenseService $expenses;
     private BalanceService $balances;
-    private SettlementService $settlements;
     private DepositService $deposits;
     private FinancialPeriodService $periods;
     private DashboardService $dashboards;
@@ -46,7 +44,6 @@ final class GroupController extends BaseController
         ?GroupService $groups = null,
         ?ExpenseService $expenses = null,
         ?BalanceService $balances = null,
-        ?SettlementService $settlements = null,
         ?DepositService $deposits = null,
         ?FinancialPeriodService $periods = null,
         ?DashboardService $dashboards = null,
@@ -56,7 +53,6 @@ final class GroupController extends BaseController
         $this->groups = $groups ?? new GroupService();
         $this->expenses = $expenses ?? new ExpenseService(null, null, null, $this->groups);
         $this->balances = $balances ?? new BalanceService(null, $this->groups);
-        $this->settlements = $settlements ?? new SettlementService(null, null, null, $this->groups, $this->balances);
         $this->deposits = $deposits ?? new DepositService(null, null, null, $this->groups);
         $this->periods = $periods ?? new FinancialPeriodService(null, null, $this->groups);
         $this->dashboards = $dashboards ?? new DashboardService(null, null, $this->groups, $this->periods);
@@ -127,12 +123,10 @@ final class GroupController extends BaseController
         $page = ctype_digit((string) $request->query('page', '1')) ? (int) $request->query('page', '1') : 1;
         $expensesPage = $this->expenses->listForGroup($groupId, $userId, $filters, $page, 8);
         $balancesSummary = $this->balances->groupSummary($groupId, $userId);
-        $groupSettlements = $this->settlements->listForGroup($groupId, $userId);
         $depositsData = $this->deposits->forGroup($groupId, $userId, false, $selectedPeriodId);
         $groupDashboard = $this->dashboards->groupDashboard($groupId, $userId, $selectedPeriodId);
         $individualData = $this->individualExpenses->forGroup($groupId, $userId, null, $selectedPeriodId, false);
         $auditLogs = $this->audits->groupFeed($groupId, $userId, null, 30);
-        $settlementToken = Session::issueSubmissionToken(SettlementService::TOKEN_SCOPE);
 
         View::render('groups/show', [
             'title'             => $details['group']['name'],
@@ -147,13 +141,11 @@ final class GroupController extends BaseController
             'categories'        => Expense::CATEGORIES,
             'individualTypes'   => IndividualExpense::TYPES,
             'balancesSummary'   => $balancesSummary,
-            'groupSettlements'  => $groupSettlements,
             'depositsData'      => $depositsData,
             'groupDashboard'    => $groupDashboard,
             'individualData'    => $individualData,
             'auditLogs'         => $auditLogs,
             'periodSummaries'   => $periodSummaries,
-            'settlementToken'   => $settlementToken,
             'errors'            => Session::pullErrors(),
             'old'               => Session::pullOldInput(),
             'scripts'           => self::SCRIPTS,

@@ -82,8 +82,8 @@ final class Group
     }
 
     /**
-     * Acquire a row lock on the group inside an active MySQL transaction.
-     * Serializes concurrent settlement attempts within the same group.
+     * Acquire a row lock on the group inside an active MySQL transaction
+     * to serialize concurrent financial updates within the same group.
      */
     public function lockRow(int $id): void
     {
@@ -155,7 +155,7 @@ final class Group
     }
 
     /**
-     * Deletes the group. Memberships, expenses, splits and settlements are
+     * Deletes the group. Memberships, deposits, expenses, splits, and individual charges are
      * removed by the ON DELETE CASCADE foreign keys (business rule BR-09).
      */
     public function delete(int $id): void

@@ -9,7 +9,6 @@ use App\Controllers\FinancialPeriodController;
 use App\Controllers\HomeController;
 use App\Controllers\IndividualExpenseController;
 use App\Controllers\NotificationController;
-use App\Controllers\SettlementController;
 use App\Core\Router;
 use App\Middleware\AuthMiddleware;
 
@@ -25,7 +24,6 @@ return static function (Router $router): void {
     $router->get('/api/groups/{id}/expenses', [ExpenseController::class, 'apiList'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/eligible-members', [ExpenseController::class, 'apiEligibleMembers'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/individual-expenses', [IndividualExpenseController::class, 'apiList'], [AuthMiddleware::class]);
-    $router->get('/api/groups/{id}/balances', [SettlementController::class, 'apiBalances'], [AuthMiddleware::class]);
     $router->get('/api/groups/{id}/periods', [FinancialPeriodController::class, 'apiIndex'], [AuthMiddleware::class]);
 
     // Notifications JSON API

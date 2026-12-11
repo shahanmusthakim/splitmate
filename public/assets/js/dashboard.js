@@ -249,43 +249,6 @@
         });
     }
 
-    function renderRecentSettlements(items) {
-        const list = root.querySelector('[data-recent-settlements]');
-        const empty = root.querySelector('[data-settlements-empty]');
-        list.innerHTML = '';
-        empty.classList.toggle('hidden', items.length > 0);
-
-        items.forEach((s) => {
-            const li = document.createElement('li');
-            li.className = 'flex items-start justify-between gap-3 py-3';
-
-            const left = document.createElement('div');
-            left.className = 'min-w-0';
-
-            const link = document.createElement('a');
-            link.href = `${groupsUrl}/${s.group_id}`;
-            link.className = 'block truncate font-medium text-slate-900 hover:text-indigo-600 hover:underline';
-            const fromText = s.paid_by_me ? 'You' : s.paid_by_name;
-            const toText = s.paid_to_me ? 'you' : s.paid_to_name;
-            link.textContent = `${fromText} paid ${toText}`;
-
-            const meta = document.createElement('p');
-            meta.className = 'truncate text-xs text-slate-500';
-            meta.textContent = `${s.group_name} · ${s.date_formatted}`;
-
-            left.appendChild(link);
-            left.appendChild(meta);
-
-            const amt = document.createElement('span');
-            amt.className = 'shrink-0 font-semibold tabular-nums text-slate-900';
-            amt.textContent = s.amount_formatted;
-
-            li.appendChild(left);
-            li.appendChild(amt);
-            list.appendChild(li);
-        });
-    }
-
     function renderIndividualExpenses(items) {
         const list = root.querySelector('[data-recent-individual]');
         const empty = root.querySelector('[data-individual-empty]');
@@ -337,7 +300,6 @@
             renderGroupChart(data.group_chart || []);
             renderBalances(data.balances || []);
             renderRecentExpenses(data.recent_expenses || []);
-            renderRecentSettlements(data.recent_settlements || []);
             renderIndividualExpenses(data.recent_individual_expenses || []);
             setState('ready');
         } catch (error) {

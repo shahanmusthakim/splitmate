@@ -20,7 +20,7 @@ Welcome to **SplitMate**, a Group Deposit, Expense, Individual Charge, and Fund 
 After logging in, `/dashboard` displays cross-group analytics via `GET /api/dashboard`:
 - **5 Summary KPI Cards:** **Total groups**, **Paid & Deposited**, **You owe**, **Owed to you**, and **Fines & Extra Bills** (your personal individual charges across groups).
 - **Interactive Charts (Chart.js 4.4.7):** Toggle between **6 months** and **12 months** on the **Monthly expenses** grouped bar chart and inspect the **Spending by group** doughnut chart.
-- **Activity Lists:** **Your balances**, **Recent expenses**, **Recent settlements**, and **Your fines & extra bills**.
+- **Activity Lists:** **Your balances**, **Recent expenses**, and **Your fines & extra bills**.
 
 ### Notification Bell & Inbox (`/notifications`)
 - Click the **Notification Bell** icon in the top navigation bar to load recent unread/read alerts (`GET /api/notifications`), mark individual alerts read, or click **Mark all read**.
@@ -39,7 +39,7 @@ After logging in, `/dashboard` displays cross-group analytics via `GET /api/dash
   - **Monthly Group** (`monthly`) — e.g., hostel, mess, or shared apartment organized around monthly financial cycles.
 
 ### 3.2 Group Roles (`Admin` vs Read-Only `Member`)
-- **Group Admin:** Full financial and group governance (deposits, shared expenses, individual fines/bills, settlements, financial periods, closing/reopening the group, adding/removing members, promoting/demoting roles).
+- **Group Admin:** Full financial and group governance (deposits, shared expenses, individual fines/bills, financial periods, closing/reopening the group, adding/removing members, promoting/demoting roles).
 - **Group Member:** Displays a **Member Read-Only Access** banner on `/groups/{id}` — can view shared Group Balance, total deposits/expenses, deposit and expense histories, monthly reports, audit logs, CSV exports, and their **own** individual fines/extra bills (other members' individual fines are masked as `Private`).
 
 ### 3.3 Adding Members & Effective Join Dates (Late-Joiner Rule)
@@ -88,9 +88,9 @@ In the **Individual Expenses, Fines & Extra Bills** card on `/groups/{id}`:
 
 ---
 
-## 8. Settlements (`/settlements` & Admin Modal) & CSV Export
-- **Settlements:** In **Balances**, active pairwise debts appear alongside **Admin-only** **Settle up** / **Settle** controls allowing the Admin to settle any debtor-to-creditor balance with overpayment validation and double-submit protection. All members can inspect settlement history on `/settlements`.
-- **CSV Export:** Click **Export CSV** in a group header (`GET /groups/{id}/export`) to download a spreadsheet-safe UTF-8 BOM CSV containing deposits, categorized expenses, visible individual charges (masked for non-admins), and settlements, with formula-injection neutralization.
+## 8. Group Balances & CSV Export
+- **Group Balances:** In the **Balances** sidebar, SplitMate displays your personal net contribution/balance badge (**Owed**, **You owe**, or **Balanced**), the shared **Current Group Balance** (`Total Deposits - Total Group Expenses`), direct pairwise balances from optional out-of-pocket expenses, and **Member net balances**.
+- **CSV Export:** Click **Export CSV** in a group header (`GET /groups/{id}/export`) to download a spreadsheet-safe UTF-8 BOM CSV containing deposits, categorized expenses, and visible individual charges (masked for non-admins), with formula-injection neutralization.
 
 ---
 

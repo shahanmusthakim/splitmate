@@ -10,8 +10,7 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
          data-dashboard-root
          data-endpoint="<?= Html::e(Url::to('/api/dashboard')) ?>"
          data-groups-url="<?= Html::e(Url::to('/groups')) ?>"
-         data-create-group-url="<?= Html::e(Url::to('/groups/create')) ?>"
-         data-settlements-url="<?= Html::e(Url::to('/settlements')) ?>">
+         data-create-group-url="<?= Html::e(Url::to('/groups/create')) ?>">
 
     <!-- Header -->
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -155,8 +154,8 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
             </div>
         </div>
 
-        <!-- Bottom Grid: Balances, Recent Expenses, Recent Settlements, Individual Charges -->
-        <div data-activity-grid class="grid gap-6 md:grid-cols-2">
+        <!-- Bottom Grid: Balances, Recent Expenses, Individual Charges -->
+        <div data-activity-grid class="grid gap-6 lg:grid-cols-3">
             <!-- Balances Summary -->
             <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
                 <div class="flex items-center justify-between">
@@ -167,7 +166,7 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
                 </div>
                 <ul data-balances-list class="divide-y divide-slate-200 text-sm"></ul>
                 <p data-balances-empty class="hidden py-6 text-center text-sm text-slate-500">
-                    All settled up across your groups.
+                    All balanced across your groups.
                 </p>
             </div>
 
@@ -182,20 +181,6 @@ $firstName = explode(' ', trim((string) ($user['full_name'] ?? 'there')))[0] ?: 
                 <ul data-recent-expenses class="divide-y divide-slate-200 text-sm"></ul>
                 <p data-expenses-empty class="hidden py-6 text-center text-sm text-slate-500">
                     No expenses recorded yet.
-                </p>
-            </div>
-
-            <!-- Recent Settlements -->
-            <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-base font-semibold text-slate-900">Recent settlements</h2>
-                    <a href="<?= Html::e(Url::to('/settlements')) ?>" class="text-xs font-medium text-indigo-600 hover:underline">
-                        View all
-                    </a>
-                </div>
-                <ul data-recent-settlements class="divide-y divide-slate-200 text-sm"></ul>
-                <p data-settlements-empty class="hidden py-6 text-center text-sm text-slate-500">
-                    No settlements recorded yet.
                 </p>
             </div>
 

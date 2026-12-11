@@ -101,7 +101,7 @@ $values = [
         <div class="space-y-1">
             <h2 class="text-lg font-semibold text-rose-700">Delete group</h2>
             <p class="text-sm text-slate-600">
-                This permanently deletes the group, its memberships, and any expenses and settlements recorded in it.
+                This permanently deletes the group, its memberships, and any deposits, expenses, and individual charges recorded in it.
                 This cannot be undone.
             </p>
         </div>

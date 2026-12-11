@@ -14,14 +14,12 @@ use App\Helpers\Money;
 /** @var array<int, string> $categories */
 /** @var array<int, string> $individualTypes */
 /** @var array<string, mixed> $balancesSummary */
-/** @var array<int, array<string, mixed>> $groupSettlements */
 /** @var array{items: array<int, array<string, mixed>>, summary: array<string, int>} $depositsData */
 /** @var array<string, mixed> $groupDashboard */
 /** @var array{items: array<int, array<string, mixed>>, total_cents: int, my_total_cents: int, member_totals_cents: array<int, int>} $individualData */
 /** @var array<int, array<string, mixed>> $auditLogs */
 /** @var array<int, array<string, mixed>> $periodSummaries */
 /** @var array<int, array<string, mixed>> $membershipHistory */
-/** @var string $settlementToken */
 /** @var array<string, string> $errors */
 /** @var array<string, string> $old */
 $groupId = (int) $group['id'];
@@ -52,16 +50,7 @@ $hasFilters = ($filters['q'] ?? '') !== ''
     || ($filters['category'] ?? '') !== ''
     || ($filters['date_from'] ?? '') !== ''
     || ($filters['date_to'] ?? '') !== '';
-$userOwes = $balancesSummary['user_owes'] ?? [];
 $pairwiseDebts = $balancesSummary['pairwise_debts'] ?? [];
-$activeMemberMap = [];
-foreach ($members as $m) {
-    $activeMemberMap[(int) $m['user_id']] = true;
-}
-$adminPairwiseDebts = array_values(array_filter(
-    $pairwiseDebts,
-    static fn (array $d): bool => isset($activeMemberMap[(int) $d['from_user_id']], $activeMemberMap[(int) $d['to_user_id']])
-));
 $memberBalances = $balancesSummary['members'] ?? [];
 $myNetCents = (int) ($balancesSummary['current_user_net_cents'] ?? 0);
 $poolSummary = $depositsData['summary'] ?? ['total_deposits_cents' => 0, 'total_pool_expenses_cents' => 0, 'available_cents' => 0];
@@ -147,13 +136,6 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
             </div>
 
             <div class="flex flex-wrap gap-2">
-                <?php if ($isAdmin && !$isGroupClosed && $adminPairwiseDebts !== []): ?>
-                    <button type="button"
-                            data-open-settle
-                            class="inline-flex h-10 items-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 text-sm font-medium text-indigo-700 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-                        Settle up
-                    </button>
-                <?php endif; ?>
                 <?php if ($isAdmin && !$isGroupClosed): ?>
                     <a href="<?= Html::e(Url::to($groupUrl . '/expenses/create')) ?>"
                        class="inline-flex h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
@@ -171,7 +153,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                     </a>
                 <?php endif; ?>
                 <form method="POST" action="<?= Html::e(Url::to($groupUrl . '/leave')) ?>"
-                      data-confirm="Leave this group? You will lose access to it. Your past expenses and settlements stay in the group history.">
+                      data-confirm="Leave this group? You will lose access to it. Your past expenses and deposits stay in the group history.">
                     <?= Html::csrfField() ?>
                     <button type="submit"
                             class="inline-flex h-10 items-center rounded-lg border border-rose-200 bg-white px-4 text-sm font-medium text-rose-700 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">
@@ -490,7 +472,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
     </section>
 
     <div class="grid gap-6 lg:grid-cols-3">
-        <!-- Left column: Group Fund / Deposits, Expenses & Settlements -->
+        <!-- Left column: Group Fund / Deposits & Group Expenses -->
         <div class="lg:col-span-2 space-y-6">
 
         <!-- Shared Group Balance & Member Deposits -->
@@ -1090,47 +1072,6 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
             <?php endif; ?>
         </div>
 
-        <!-- Group Settlement History -->
-        <div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="text-lg font-semibold text-slate-900">Settlements</h2>
-                <a href="<?= Html::e(Url::to('/settlements?group_id=' . $groupId)) ?>" class="text-xs font-medium text-indigo-600 hover:underline">
-                    View all
-                </a>
-            </div>
-
-            <?php if ($groupSettlements === []): ?>
-                <p class="text-sm text-slate-500">No settlements recorded in this group yet.</p>
-            <?php else: ?>
-                <ul class="divide-y divide-slate-200">
-                    <?php foreach ($groupSettlements as $s): ?>
-                        <?php
-                        $sCents = Money::fromDecimalString((string) $s['amount']);
-                        $fromName = (int) $s['paid_by'] === $currentUserId ? 'You' : (string) $s['paid_by_name'];
-                        $toName = (int) $s['paid_to'] === $currentUserId ? 'you' : (string) $s['paid_to_name'];
-                        ?>
-                        <li class="flex items-center justify-between gap-3 py-3 text-sm">
-                            <div class="min-w-0">
-                                <p class="font-medium text-slate-900">
-                                    <?= Html::e($fromName) ?> paid <?= Html::e($toName) ?>
-                                </p>
-                                <p class="text-xs text-slate-500">
-                                    <?= Html::e(Html::date((string) $s['settlement_date'])) ?>
-                                    &middot;
-                                    <span class="<?= $s['status'] === 'confirmed' ? 'text-emerald-700' : 'text-amber-700' ?>">
-                                        <?= $s['status'] === 'confirmed' ? 'Confirmed' : 'Pending' ?>
-                                    </span>
-                                </p>
-                            </div>
-                            <span class="shrink-0 font-semibold tabular-nums text-slate-900">
-                                <?= Html::e(Money::format($sCents, $currency)) ?>
-                            </span>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
-        </div>
-
         <!-- Audit Log History -->
         <?php
         $visibleAuditLogs = array_values(array_filter(
@@ -1191,20 +1132,20 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                     </span>
                 <?php else: ?>
                     <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                        Settled up
+                        Balanced
                     </span>
                 <?php endif; ?>
             </div>
 
             <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                <span class="font-medium text-slate-600">Group Balance (Pool)</span>
-                <span class="font-semibold tabular-nums text-emerald-700">
-                    <?= Html::e(Money::format($poolBalanceCents, $currency)) ?>
+                <span class="font-medium text-slate-600">Current Group Balance</span>
+                <span class="font-semibold tabular-nums <?= $statGroupBal >= 0 ? 'text-emerald-700' : 'text-rose-700' ?>">
+                    <?= Html::e(Money::format($statGroupBal, $currency)) ?>
                 </span>
             </div>
 
             <?php if ($pairwiseDebts === []): ?>
-                <p class="text-sm text-slate-500">No direct inter-member debts in this group.</p>
+                <p class="text-sm text-slate-500">No direct inter-member balances from out-of-pocket expenses.</p>
             <?php else: ?>
                 <ul class="divide-y divide-slate-200">
                     <?php foreach ($pairwiseDebts as $debt): ?>
@@ -1212,10 +1153,6 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                         $iOwe = (int) $debt['from_user_id'] === $currentUserId;
                         $owedToMe = (int) $debt['to_user_id'] === $currentUserId;
                         $debtAmount = Money::format((int) $debt['amount_cents'], $currency);
-                        $canSettle = $isAdmin && !$isGroupClosed && isset(
-                            $activeMemberMap[(int) $debt['from_user_id']],
-                            $activeMemberMap[(int) $debt['to_user_id']]
-                        );
                         ?>
                         <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
                             <div class="min-w-0">
@@ -1236,15 +1173,6 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                                     <p class="text-xs font-medium tabular-nums text-slate-600"><?= Html::e($debtAmount) ?></p>
                                 <?php endif; ?>
                             </div>
-                            <?php if ($canSettle): ?>
-                                <button type="button"
-                                        data-open-settle
-                                        data-settle-from="<?= (int) $debt['from_user_id'] ?>"
-                                        data-settle-to="<?= (int) $debt['to_user_id'] ?>"
-                                        class="inline-flex h-8 shrink-0 items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
-                                    Settle
-                                </button>
-                            <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -1348,7 +1276,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                                     <?php endif; ?>
                                 </form>
                                 <form method="POST" action="<?= Html::e(Url::to($memberUrl . '/remove')) ?>"
-                                      data-confirm="Remove <?= Html::e($member['full_name']) ?> from this group? Their past expenses and settlements are kept.">
+                                      data-confirm="Remove <?= Html::e($member['full_name']) ?> from this group? Their past expenses and deposits are kept.">
                                     <?= Html::csrfField() ?>
                                     <button type="submit" class="<?= $smallButton ?> text-rose-700 hover:bg-rose-50">Remove</button>
                                 </form>
@@ -1396,7 +1324,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
                                 <button type="submit" class="<?= $smallButton ?> border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Make admin</button>
                             </form>
                             <form method="POST" data-action-template="<?= Html::e(Url::to($groupUrl . '/members/__USER_ID__/remove')) ?>"
-                                  data-confirm="Remove this member from the group? Their past expenses and settlements are kept.">
+                                  data-confirm="Remove this member from the group? Their past expenses and deposits are kept.">
                                 <?= Html::csrfField() ?>
                                 <button type="submit" class="<?= $smallButton ?> text-rose-700 hover:bg-rose-50">Remove</button>
                             </form>
@@ -1408,104 +1336,3 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
         </aside>
     </div>
 </section>
-
-<?php if ($isAdmin && !$isGroupClosed && $adminPairwiseDebts !== []): ?>
-<!-- Record Settlement Modal (Admin only) -->
-<div id="settle-modal"
-     role="dialog"
-     aria-modal="true"
-     aria-labelledby="settle-modal-title"
-     class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 p-0 sm:p-4">
-    <div class="w-full sm:max-w-md rounded-t-2xl sm:rounded-xl bg-white p-6 shadow-lg space-y-5">
-        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
-            <h2 id="settle-modal-title" class="text-lg font-semibold text-slate-900">Record settlement</h2>
-            <button type="button" data-close-settle aria-label="Close modal"
-                    class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-                </svg>
-            </button>
-        </div>
-
-        <form method="POST"
-              action="<?= Html::e(Url::to($groupUrl . '/settlements')) ?>"
-              data-settlement-form
-              data-currency="<?= Html::e($currency) ?>"
-              novalidate
-              class="space-y-4">
-            <?= Html::csrfField() ?>
-            <input type="hidden" name="submission_token" value="<?= Html::e($settlementToken) ?>">
-            <input type="hidden" name="paid_by" value="<?= (int) $adminPairwiseDebts[0]['from_user_id'] ?>">
-
-            <div data-settle-alert role="alert" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"></div>
-
-            <div>
-                <label for="settle_paid_to" class="block text-sm font-medium text-slate-700">
-                    Outstanding balance to settle <span class="text-rose-600" aria-hidden="true">*</span>
-                </label>
-                <select id="settle_paid_to" name="paid_to" required
-                        aria-describedby="settle_paid_to_error"
-                        class="mt-1.5 block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <?php foreach ($adminPairwiseDebts as $debt): ?>
-                        <?php $cents = (int) $debt['amount_cents']; ?>
-                        <option value="<?= (int) $debt['to_user_id'] ?>"
-                                data-from-id="<?= (int) $debt['from_user_id'] ?>"
-                                data-from-name="<?= Html::e($debt['from_name']) ?>"
-                                data-max-cents="<?= $cents ?>"
-                                data-name="<?= Html::e($debt['to_name']) ?>">
-                            <?= Html::e($debt['from_name']) ?> pays <?= Html::e($debt['to_name']) ?> (<?= Html::e(Money::format($cents, $currency)) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <p id="settle_paid_to_error" class="mt-1 hidden text-xs text-rose-700"></p>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <label for="settle_amount" class="block text-sm font-medium text-slate-700">
-                        Amount (<?= Html::e($currency) ?>) <span class="text-rose-600" aria-hidden="true">*</span>
-                    </label>
-                    <input type="text"
-                           id="settle_amount"
-                           name="amount"
-                           required
-                           inputmode="decimal"
-                           autocomplete="off"
-                           aria-describedby="settle_amount_help settle_amount_error"
-                           class="mt-1.5 block h-10 w-full rounded-lg border border-slate-300 px-3 text-right text-sm font-medium tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <p id="settle_amount_help" class="mt-1 text-xs text-slate-500">Max --</p>
-                    <p id="settle_amount_error" class="mt-1 hidden text-xs text-rose-700"></p>
-                </div>
-
-                <div>
-                    <label for="settle_date" class="block text-sm font-medium text-slate-700">
-                        Date <span class="text-rose-600" aria-hidden="true">*</span>
-                    </label>
-                    <input type="date"
-                           id="settle_date"
-                           name="settlement_date"
-                           required
-                           value="<?= Html::e(date('Y-m-d')) ?>"
-                           aria-describedby="settle_date_error"
-                           class="mt-1.5 block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <p id="settle_date_error" class="mt-1 hidden text-xs text-rose-700"></p>
-                </div>
-            </div>
-
-            <p data-settle-preview class="rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600"></p>
-
-            <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-                <button type="button" data-close-settle
-                        class="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                    Cancel
-                </button>
-                <button type="submit" data-settle-submit
-                        class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
-                    <span data-settle-spinner class="hidden h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true"></span>
-                    <span data-settle-label>Record settlement</span>
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-<?php endif; ?>

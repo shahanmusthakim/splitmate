@@ -11,7 +11,7 @@
 
 When groups of people — roommates, university students, travel companions, or small teams — share everyday expenses, tracking who paid what and who owes whom quickly becomes confusing. Manual methods such as spreadsheets, text messages, or mental accounting are error-prone, inconsistent, and often lead to disputes or forgotten debts.
 
-**SplitMate** solves this by providing a web application where users create expense groups, record shared expenses, automatically split costs equally among participants, calculate outstanding balances, and record settlements — all in a transparent, auditable, and easy-to-use interface.
+**SplitMate** solves this by providing a web application where users create expense groups, record member deposits into shared group funds, record shared group expenses and individual charges, automatically split costs equally among eligible participants, and monitor real-time group balances — all in a transparent, auditable, and easy-to-use interface.
 
 ---
 
@@ -45,7 +45,7 @@ When groups of people — roommates, university students, travel companions, or 
 
 | Role | Assigned By | Permissions |
 |---|---|---|
-| **Group Admin** | System (auto-assigned to creator) or promoted by Admin | Full financial & group governance: record/edit/reverse deposits, group expenses, and individual charges; record settlements; open/close/publish monthly periods; close/reopen group; manage members and roles |
+| **Group Admin** | System (auto-assigned to creator) or promoted by Admin | Full financial & group governance: record/edit/reverse deposits, group expenses, and individual charges; open/close/publish monthly periods; close/reopen group; manage members and roles |
 | **Group Member** | Group Admin | **Strictly read-only financial access:** view shared Group Balance, total deposits/expenses, group expense & deposit history, monthly financial reports, notifications, CSV export, and their own individual fines/extra bills; receive notifications on updates |
 
 ### 3.3 Permission Matrix
@@ -61,7 +61,6 @@ When groups of people — roommates, university students, travel companions, or 
 | Record / edit / reverse deposits | ❌ | ❌ | ❌ *(403)* | ✅ |
 | Record / edit / reverse group expenses | ❌ | ❌ | ❌ *(403)* | ✅ |
 | Record / edit / reverse individual charges | ❌ | ❌ | ❌ *(403)* | ✅ |
-| Record settlement | ❌ | ❌ | ❌ *(403)* | ✅ |
 | Open / close / publish financial periods | ❌ | ❌ | ❌ *(403)* | ✅ |
 | Close / reopen / edit / delete group or manage members | ❌ | ❌ | ❌ *(403)* | ✅ |
 | Export group CSV archive | ❌ | ❌ | ✅ *(private fines masked)* | ✅ |
@@ -93,7 +92,7 @@ The system shall display all groups that the authenticated user belongs to.
 The system shall allow the group admin to update the group name and description.
 
 ### FR-08: Delete Group
-The system shall allow the group admin to delete a group. Deletion removes all associated members, expenses, expense shares, and settlements.
+The system shall allow the group admin to delete a group. Deletion removes all associated members, deposits, expenses, expense shares, individual charges, periods, notifications, and audit history.
 
 ### FR-09: Add Group Member
 The system shall allow the group admin to add existing registered users to the group by searching their email address.
@@ -116,11 +115,11 @@ The system shall display all active expenses for a group, including category, pe
 ### FR-15: View Balances
 The system shall calculate and display the shared Group Balance (`Total Deposits - Total Group Expenses`), available pool balance, member net balances, and pairwise obligations.
 
-### FR-16: Record Settlement (Admin Only)
-The system shall allow an authorized Group Admin to record a confirmed settlement between active group members not exceeding the current pairwise balance.
+### FR-16: Individual Expenses & Fines (Admin Only / Privacy Scoped)
+The system shall allow an authorized Group Admin to record, edit, or reverse targeted single-member fines, penalties, or extra bills without altering the shared Group Balance, while masking other members' private charges from non-admin viewers.
 
-### FR-17: View Settlements
-The system shall display all settlements recorded in a group.
+### FR-17: Financial Periods & Notifications
+The system shall support open/closed monthly financial periods, period reports, and transactional in-app notifications for group members.
 
 ### FR-18: Dashboard
 The system shall provide a dashboard showing: total groups, total amount the user owes across all groups, total amount owed to the user, and recent activity.
@@ -146,7 +145,7 @@ The system shall allow group members to export group expenses as a CSV file.
 | NFR-07 | **Security** | All user-supplied output shall be escaped with `htmlspecialchars()` to prevent XSS. |
 | NFR-08 | **Authorization** | Every server-side endpoint shall verify that the requesting user has permission to perform the action. |
 | NFR-09 | **Data Integrity** | Monetary values shall use `DECIMAL(10,2)` in the database. PHP calculations shall use integer cents or `bcmath` to avoid floating-point errors. |
-| NFR-10 | **Data Integrity** | Multi-step financial operations (expense creation with shares, settlements with balance updates) shall use database transactions. |
+| NFR-10 | **Data Integrity** | Multi-step financial operations (deposits, expense creation with shares, individual charges, audit logging, and notifications) shall use database transactions. |
 | NFR-11 | **Maintainability** | The codebase shall follow PHP OOP principles with separation of concerns (models, controllers, views). |
 | NFR-12 | **Error Handling** | The application shall never expose database credentials, file paths, or stack traces to end users. |
 | NFR-13 | **API Consistency** | All Fetch API endpoints shall return JSON with a consistent structure: `{ "success": true/false, "data": ..., "error": ... }`. |
@@ -203,7 +202,7 @@ The system shall allow group members to export group expenses as a CSV file.
 | **Actor** | Group Admin |
 | **Precondition** | User is admin of the group; target is not the admin |
 | **Main Flow** | 1. Admin clicks "Remove" on a member. 2. System confirms the action. 3. System removes the member from the group. |
-| **Alternate Flow** | 2a. Admin tries to remove themselves → system prevents it. 2b. Member has unsettled balances → system warns but allows removal. |
+| **Alternate Flow** | 2a. Admin tries to remove themselves → system prevents it. 2b. Member leaves voluntarily or is removed with historical records → system preserves `membership_history` and financial audit history. |
 | **Postcondition** | The user is no longer a member of the group. |
 
 ### UC-06: Add Expense
@@ -222,18 +221,18 @@ The system shall allow group members to export group expenses as a CSV file.
 |---|---|
 | **Actor** | Group Member |
 | **Precondition** | User is a member of the group |
-| **Main Flow** | 1. User navigates to the group's balance page. 2. System calculates net balances from all expenses and settlements. 3. System displays who owes whom and how much. |
+| **Main Flow** | 1. User navigates to the group dashboard/balance section. 2. System computes shared balance (`Total Deposits - Total Group Expenses`), pool funds, and net member contributions dynamically. 3. System displays each member's deposits, shares, and net balance. |
 | **Postcondition** | None (read-only). |
 
-### UC-08: Record Settlement
+### UC-08: Manage Deposits & Individual Charges (Admin Only)
 
 | Field | Detail |
 |---|---|
-| **Actor** | Group Member |
-| **Precondition** | User is a member; an outstanding balance exists between the user and another member |
-| **Main Flow** | 1. User selects a debt to settle. 2. User enters the settlement amount. 3. System validates that the amount does not exceed the outstanding balance. 4. System records the settlement in a transaction. 5. System displays updated balances. |
-| **Alternate Flow** | 3a. Amount exceeds outstanding balance → error. 3b. Amount is zero or negative → error. |
-| **Postcondition** | Settlement is recorded. Outstanding balance is reduced. |
+| **Actor** | Group Admin |
+| **Precondition** | User is admin of an active (open) group |
+| **Main Flow** | 1. Admin selects a member and submits a deposit or targeted individual fine/extra bill. 2. System validates positive decimal amount, date, and active membership. 3. System locks the group row inside a transaction, inserts the record, writes an `audit_logs` snapshot, and notifies the affected member. |
+| **Alternate Flow** | 2a. Amount is zero/negative or non-admin submits → rejected (`422` / `403`). 2b. Group is closed → rejected (`409`). |
+| **Postcondition** | Deposit increases Group Balance (individual charges remain isolated per member). |
 
 ### UC-09: View Dashboard
 
@@ -241,7 +240,7 @@ The system shall allow group members to export group expenses as a CSV file.
 |---|---|
 | **Actor** | Registered User |
 | **Precondition** | User is logged in |
-| **Main Flow** | 1. User navigates to the dashboard. 2. System displays: number of groups, total owed by user, total owed to user, recent expenses, and recent settlements. |
+| **Main Flow** | 1. User navigates to the dashboard. 2. System displays: number of groups, total expenses/deposits summary, net owed/owed-to-user figures, spending charts, recent expenses, and your fines/extra bills. |
 | **Postcondition** | None (read-only). |
 
 ---
@@ -266,13 +265,12 @@ When an amount does not divide evenly, the system uses the following algorithm:
 - Sum: \$33.34 + \$33.33 + \$33.33 = \$100.00 ✓
 
 ### BR-03: Group Access Control
-Only members of a group can view, modify, or interact with that group's data (expenses, balances, settlements, member list).
+Only active members of a group can view or interact with that group's shared data (deposits, expenses, balances, monthly reports, member list); only Group Admins can perform financial mutations.
 
-### BR-04: Settlement Constraints
-- A settlement amount must be greater than zero.
-- A settlement amount must not exceed the outstanding balance owed by the payer to the recipient.
-- A settlement must be associated with the group in which the debt exists.
-- A user cannot record a settlement in a group they do not belong to.
+### BR-04: Group Fund & Individual Charge Separation
+- `Current Group Balance = Total Deposits - Total Group Expenses`.
+- Shared group expenses paid from Group Balance cannot exceed available pool deposits.
+- Individual fines, penalties, and extra bills apply strictly to one selected member and do not reduce shared Group Balance.
 
 ### BR-05: Group Admin Privileges
 - The group creator is automatically the admin.
@@ -298,7 +296,7 @@ Only members of a group can view, modify, or interact with that group's data (ex
 - A user can be a member of multiple groups simultaneously.
 
 ### BR-09: Data Cascade on Group Deletion
-When a group is deleted, all associated data is removed: memberships, expenses, expense shares, and settlements.
+When a group is deleted, all associated data is removed: memberships, membership history, deposits, expenses, expense shares, individual charges, financial periods, notifications, and audit logs.
 
 ---
 
@@ -335,12 +333,13 @@ When a group is deleted, all associated data is removed: memberships, expenses, 
 | **Payer** | Required. Must be a current group member ID. |
 | **Participants** | Required. At least one. All must be current group member IDs. |
 
-### 8.5 Settlement
+### 8.5 Deposit & Individual Charge
 
 | Field | Rules |
 |---|---|
-| **Recipient** | Required. Must be a current group member ID. Must not be the same as the logged-in user. |
-| **Amount** | Required. Positive number. Maximum 2 decimal places. Minimum \$0.01. Must not exceed the outstanding balance owed to the recipient. |
+| **Member** | Required. Must be an active member of the group. |
+| **Amount** | Required. Positive decimal number (`DECIMAL(10,2)` > 0). |
+| **Date** | Required (`YYYY-MM-DD`). For closed groups or closed periods, mutations are blocked (`409`). |
 
 ---
 
@@ -371,10 +370,10 @@ When a group is deleted, all associated data is removed: memberships, expenses, 
 | Add a user who is already a group member | "This user is already a member of this group." |
 | Add a user by email that doesn't exist | "No registered user found with this email." |
 | Admin tries to remove themselves | "The group admin cannot be removed from the group." |
-| Settlement amount exceeds outstanding balance | "Settlement amount cannot exceed the outstanding balance of \$XX.XX." |
+| Pool expense exceeds available group deposits | System blocks overdraft and prompts Admin to record deposits or mark optional out-of-pocket payer. |
 | Expense with zero or negative amount | "Expense amount must be greater than zero." |
 | Expense with no participants selected | "At least one participant must be selected." |
-| Record settlement in a group user doesn't belong to | "You do not have access to this group." (HTTP 403) |
+| Non-admin sends deposit, expense, or fine write request | "You do not have permission to perform this action." (HTTP 403) |
 
 ### 9.4 System Errors
 
@@ -400,8 +399,8 @@ When a group is deleted, all associated data is removed: memberships, expenses, 
 | Add and remove group members | Phase 6 |
 | Add expenses with equal splitting | Phase 7 |
 | View group expenses | Phase 7 |
-| Calculate net balances | Phase 8 |
-| Record settlements | Phase 8 |
+| Calculate net balances & shared pool fund balance | Group Fund Ledger |
+| Manage member deposits, individual charges & monthly periods | Group Fund Upgrade |
 | Dashboard with summary | Phase 9 |
 | Spending charts (Chart.js) | Phase 9 |
 | CSV export of expenses | Phase 9 |
@@ -514,27 +513,23 @@ When a group is deleted, all associated data is removed: memberships, expenses, 
 
 ### AC-06: View Balances
 
-- **Given** group members have recorded expenses and settlements,
-  **when** a member views the balance page,
-  **then** the system displays net amounts: who owes whom and how much.
+- **Given** group members have recorded deposits and group expenses,
+  **when** a member views the group dashboard/balance section,
+  **then** `Current Group Balance = Total Deposits - Total Group Expenses` and member net figures match `deposits + out-of-pocket paid - shares`.
 
-- **Given** all debts in a group are settled,
-  **when** a member views the balance page,
-  **then** all balances show \$0.00.
+- **Given** deposits equal group expenses with no out-of-pocket spending,
+  **when** a member views the group balance,
+  **then** the group balance shows \$0.00.
 
-### AC-07: Record Settlement
+### AC-07: Deposit & Individual Charge Isolation
 
-- **Given** User A owes User B \$50.00,
-  **when** User A records a settlement of \$30.00 to User B,
-  **then** the outstanding balance updates to \$20.00.
+- **Given** an Admin records a deposit of \$100.00 for Member A,
+  **when** the transaction commits,
+  **then** Group Balance increases by \$100.00 and Member A receives a notification.
 
-- **Given** User A owes User B \$50.00,
-  **when** User A tries to record a settlement of \$60.00,
-  **then** the system rejects it: "Settlement amount cannot exceed the outstanding balance of \$50.00."
-
-- **Given** User A records a settlement,
-  **when** the transaction is processed,
-  **then** both the settlement record and the balance update occur atomically (database transaction).
+- **Given** an Admin records an individual fine of \$25.00 for Member A,
+  **when** the transaction commits,
+  **then** Group Balance remains unchanged, Member A sees the charge, and other regular group members cannot view Member A's private fine.
 
 ### AC-08: Dashboard
 
@@ -551,7 +546,7 @@ When a group is deleted, all associated data is removed: memberships, expenses, 
 ### AC-10: Authorization Enforcement
 
 - **Given** a user is not a member of Group X,
-  **when** they attempt to access any Group X endpoint (view, add expense, settle),
+  **when** they attempt to access any Group X endpoint (view, add deposit, add expense, export),
   **then** the server returns HTTP 403 regardless of how the request was made.
 
 ---

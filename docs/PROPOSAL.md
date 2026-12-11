@@ -36,7 +36,7 @@ When groups of people — university students in hostels or messes, roommates, e
 
 ### 3.2 Group Types, Lifecycle & Role Permissions (`Admin` vs `Member`)
 - Create groups (`/groups/create`) specifying `group_type` (**One-Time** `one_time` or **Monthly** `monthly`), `start_date`, optional `end_date`, and currency (`USD`, `EUR`, `GBP`, `BDT`, `INR`, `CAD`, `AUD`).
-- **Strict Role Separation:** Only **Group Admins** can perform financial operations (recording/editing/reversing deposits, group expenses, individual charges, recording settlements, opening/closing/publishing financial periods, or managing group status/members). **Members** have strictly read-only financial endpoints on the backend (`403 Forbidden` on unauthorized HTTP mutations).
+- **Strict Role Separation:** Only **Group Admins** can perform financial operations (recording/editing/reversing deposits, group expenses, and individual charges; opening/closing/publishing financial periods; or managing group status/members). **Members** have strictly read-only financial endpoints on the backend (`403 Forbidden` on unauthorized HTTP mutations).
 - **Group Close & Reopen Lifecycle:** Admins can close finished groups (making financial writes and membership read-only with HTTP `409` guards) and reopen them later with full audit logging and member notifications.
 - **Last-Admin & History Protection:** Blocks removing or demoting the last remaining admin, and tracks active/ended stints in `membership_history`.
 
@@ -64,8 +64,8 @@ When groups of people — university students in hostels or messes, roommates, e
 - Header notification bell with live unread badge, Fetch popover, mark-as-read / mark-all-read controls, and full `/notifications` inbox.
 
 ### 3.8 Spreadsheet-Safe CSV Export & Security Hardening
-- Active group members can download RFC 4180 CSV archives (`GET /groups/{id}/export`) covering active deposits, active group expenses, privacy-scoped individual charges, and confirmed settlements with UTF-8 BOM, CSV formula-injection neutralization, and safe filenames.
-- Verified against SQL injection (`ATTR_EMULATE_PREPARES => false`), global CSRF (`hash_equals`), XSS escaping (`Html::e`), row-level settlement locking (`FOR UPDATE`), and `98` automated CLI tests across `13` suites.
+- Active group members can download RFC 4180 CSV archives (`GET /groups/{id}/export`) covering active deposits, active group expenses, and privacy-scoped individual charges with UTF-8 BOM, CSV formula-injection neutralization, and safe filenames.
+- Verified against SQL injection (`ATTR_EMULATE_PREPARES => false`), global CSRF (`hash_equals`), XSS escaping (`Html::e`), row-level group locking (`FOR UPDATE`), and `92` automated CLI tests across `13` suites.
 
 ### 3.9 Independent Developer Feature — User-Specific Dark Mode
 - Designated developer-owned independent feature (not yet merged into the current repository as confirmed during audit).
@@ -83,11 +83,11 @@ When groups of people — university students in hostels or messes, roommates, e
 
 ## 5. System Architecture Overview
 
-SplitMate uses a framework-free layered MVC + Service architecture (`app/Core/`, `app/Middleware/`, `app/Controllers/`, `app/Services/`, `app/Models/`, `app/Helpers/`, `views/`, `public/assets/js/`). All routes enter through `public/index.php` (or `api/index.php` on Vercel), pass through global `CsrfMiddleware`, route authentication middleware (`AuthMiddleware` / `GuestMiddleware`), thin controllers (`14` controllers), transactional domain services (`13` services), and prepared-statement PDO models (`12` models).
+SplitMate uses a framework-free layered MVC + Service architecture (`app/Core/`, `app/Middleware/`, `app/Controllers/`, `app/Services/`, `app/Models/`, `app/Helpers/`, `views/`, `public/assets/js/`). All routes enter through `public/index.php` (or `api/index.php` on Vercel), pass through global `CsrfMiddleware`, route authentication middleware (`AuthMiddleware` / `GuestMiddleware`), thin controllers (`13` controllers), transactional domain services (`12` services), and prepared-statement PDO models (`11` models).
 
 ---
 
-## 6. Implemented Database Entities (13 InnoDB Tables)
+## 6. Implemented Database Entities (12 InnoDB Tables)
 
 | Table | Responsibility |
 |---|---|
@@ -100,7 +100,6 @@ SplitMate uses a framework-free layered MVC + Service architecture (`app/Core/`,
 | `expenses` | Categorized shared group expenses (`paid_by` nullable for Group Balance, `category`, `status` `active`/`reversed`) |
 | `expense_splits` | Per-participant equal shares summing to exact expense total (`amount > 0`) |
 | `individual_expenses` | Targeted single-member charges (`fine`, `penalty`, `extra_bill`, `custom`) isolated from Group Balance |
-| `settlements` | Inter-member debt repayments (`paid_by != paid_to`, `status` `confirmed`/`pending`) |
 | `audit_logs` | Immutable before/after JSON trail for financial and lifecycle mutations |
 | `notifications` | User-scoped in-app notification records linked to group financial events |
 | `sessions` | Database-backed PHP sessions supporting serverless deployment (`DbSessionHandler`) |

@@ -23,7 +23,7 @@ SplitMate can run on **Vercel** using the community PHP runtime (`vercel-php@0.7
 
 ### Step 1: Set Up a Hosted MySQL 8 Database
 1. Provision a MySQL 8 database (e.g., Aiven MySQL, TiDB Cloud, or Railway MySQL) and create a schema/database named `splitmate` (or note your provider's default database name).
-2. Import [database/schema.sql](file:///c:/xampp/htdocs/SplitMate/database/schema.sql) into that database (this creates `users`, `groups`, `group_members`, `expenses`, `expense_splits`, `settlements`, and **`sessions`**).
+2. Import [database/schema.sql](file:///c:/xampp/htdocs/SplitMate/database/schema.sql) into that database (this creates all `12` InnoDB tables including `users`, `groups`, `group_members`, `group_deposits`, `expenses`, `expense_splits`, `individual_expenses`, `financial_periods`, `membership_history`, `audit_logs`, `notifications`, and **`sessions`**).
 3. *(Optional)* Import [database/seed.sql](file:///c:/xampp/htdocs/SplitMate/database/seed.sql) if you want the 4 demo users (`alice@example.com`..`diana@example.com` / `Password123`).
 
 ### Step 2: Import the GitHub Repository in Vercel
