@@ -1,5 +1,9 @@
 /* SplitMate Fintech SaaS Design Tokens & Base Styles */
 
+[hidden] {
+    display: none !important;
+}
+
 :root {
     --sm-bg: #f8fafc;
     --sm-surface: #ffffff;

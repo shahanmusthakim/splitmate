@@ -471,7 +471,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
          role="dialog"
          aria-modal="true"
          aria-labelledby="member-history-modal-title"
-         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+         class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
         <div class="sm-card w-full max-w-md overflow-hidden">
             <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
                 <h3 id="member-history-modal-title" class="text-base font-semibold text-slate-900">Deposit History</h3>
@@ -486,7 +486,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
     </div><!-- /tab-panel-overview -->
 
     <!-- TAB 4: REPORTS -->
-    <div id="tab-panel-reports" role="tabpanel" aria-labelledby="tab-btn-reports" data-tab-panel="reports" hidden class="space-y-6">
+    <div id="tab-panel-reports" role="tabpanel" aria-labelledby="tab-btn-reports" data-tab-panel="reports" hidden class="hidden space-y-6">
     <!-- Financial Periods & Monthly Reports -->
     <section class="sm-card overflow-hidden" aria-labelledby="periods-heading">
         <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -667,7 +667,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
     </div><!-- /tab-panel-reports -->
 
     <!-- TAB 2: TRANSACTIONS -->
-    <div id="tab-panel-transactions" role="tabpanel" aria-labelledby="tab-btn-transactions" data-tab-panel="transactions" hidden class="space-y-6">
+    <div id="tab-panel-transactions" role="tabpanel" aria-labelledby="tab-btn-transactions" data-tab-panel="transactions" hidden class="hidden space-y-6">
         <div class="space-y-6">
 
         <!-- Member Deposits & Group Balance -->
@@ -1201,7 +1201,7 @@ $smallButton = 'inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medi
     </div><!-- /tab-panel-transactions -->
 
     <!-- TAB 3: MEMBERS -->
-    <div id="tab-panel-members" role="tabpanel" aria-labelledby="tab-btn-members" data-tab-panel="members" hidden class="grid gap-6 lg:grid-cols-3">
+    <div id="tab-panel-members" role="tabpanel" aria-labelledby="tab-btn-members" data-tab-panel="members" hidden class="hidden grid gap-6 lg:grid-cols-3">
         <!-- Members Card (2 cols) + Balances Card (1 col) -->
         <div class="lg:col-span-2 sm-card p-5 sm:p-6 space-y-5" aria-labelledby="members-heading">
             <div class="flex items-center justify-between">

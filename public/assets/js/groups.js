@@ -180,6 +180,7 @@
         panels.forEach((panel) => {
             const isMatch = panel.getAttribute('data-tab-panel') === active;
             panel.hidden = !isMatch;
+            panel.classList.toggle('hidden', !isMatch);
         });
 
         if (updateHash && history.replaceState) {
@@ -221,6 +222,7 @@
         let lastTrigger = null;
         const closeModal = () => {
             modal.hidden = true;
+            modal.classList.add('hidden');
             if (lastTrigger) lastTrigger.focus();
         };
 
@@ -272,6 +274,7 @@
                 }
 
                 modal.hidden = false;
+                modal.classList.remove('hidden');
             });
         });
 

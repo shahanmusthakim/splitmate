@@ -23,9 +23,18 @@ final class Url
         return self::$basePath . '/' . ltrim($path, '/');
     }
 
-    /** Url::asset('css/app.css') -> "/SplitMate/assets/css/app.css" */
+    /** Url::asset('css/app.css') -> "/SplitMate/assets/css/app.css?v=..." */
     public static function asset(string $path): string
     {
-        return self::to('assets/' . ltrim($path, '/'));
+        $clean = ltrim($path, '/');
+        $url = self::to('assets/' . $clean);
+        if (defined('BASE_PATH')) {
+            $full = BASE_PATH . '/public/assets/' . $clean;
+            if (is_file($full)) {
+                $url .= '?v=' . filemtime($full);
+            }
+        }
+
+        return $url;
     }
 }

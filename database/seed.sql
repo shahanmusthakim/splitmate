@@ -18,9 +18,9 @@ INSERT INTO `users` (`id`, `full_name`, `email`, `password_hash`) VALUES
 -- ============================================================
 -- GROUPS (2 demo groups)
 -- ============================================================
-INSERT INTO `groups` (`id`, `name`, `description`, `created_by`, `currency_code`) VALUES
-(1, 'Apartment 4B',  'Shared apartment expenses for rent, utilities, and groceries', 1, 'USD'),
-(2, 'Weekend Trip',  'Beach trip expenses — gas, hotel, and food',                   2, 'USD');
+INSERT INTO `groups` (`id`, `name`, `description`, `created_by`, `currency_code`, `group_type`, `start_date`) VALUES
+(1, 'Apartment 4B',  'Shared apartment expenses for rent, utilities, and groceries', 1, 'USD', 'monthly', '2026-11-01'),
+(2, 'Weekend Trip',  'Beach trip expenses — gas, hotel, and food',                   2, 'USD', 'one_time', '2026-11-22');
 
 -- ============================================================
 -- GROUP_MEMBERS
