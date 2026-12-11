@@ -439,6 +439,17 @@ final class GoogleOAuthTestRunner
         $service->beginAuth('auth');
         $this->assertTrue($service->handleCallback(['code' => 'a2', 'state' => $client->lastState])['success'], 'Admin logs in with Google');
 
+        // Verify GoogleAuthController::callback() extracts Request query params properly
+        Auth::logout();
+        $controller = new GoogleAuthController($service);
+        $client->payload = ['sub' => 'sub-ctrl', 'email' => 'ctrl@example.com', 'email_verified' => true, 'name' => 'Controller User'];
+        $service->beginAuth('auth');
+        $controller->callback(new Request('GET', '/auth/google/callback', '', [
+            'code'  => 'ctrl-code',
+            'state' => $client->lastState,
+        ], [], []));
+        $this->assertTrue(Auth::id() !== null, 'GoogleAuthController::callback() authenticates user');
+
         // Brand-new Google user has zero admin roles
         Auth::logout();
         $client->payload = ['sub' => 'sub-fresh', 'email' => 'fresh@example.com', 'email_verified' => true, 'name' => 'Fresh User'];

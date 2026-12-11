@@ -36,7 +36,13 @@ final class GoogleAuthController extends BaseController
 
     public function callback(Request $request): void
     {
-        $result = $this->oauth->handleCallback($request->query(), Auth::id());
+        $query = [
+            'code'  => $request->query('code', ''),
+            'state' => $request->query('state', ''),
+            'error' => $request->query('error', ''),
+        ];
+
+        $result = $this->oauth->handleCallback($query, Auth::id());
         Session::flash($result['success'] ? 'success' : 'error', $result['message']);
         $this->redirect($result['redirect']);
     }
